@@ -53,3 +53,111 @@ tools:
       - {cmd: "nmap -p- --min-rate 1000 192.0.2.10", desc: "Full TCP port sweep"}
     cheatsheet_url: https://nmap.org/book/man.html
     requires_auth_scope: true
+
+  - name: amass
+    category: information-gathering
+    binary: amass
+    install: sudo apt install amass
+    description: Attack-surface mapping and subdomain enumeration.
+    common_flags:
+      enum: Enumeration subcommand
+      -d: Target domain
+      -passive: Use passive sources only
+      -o: Output file
+    examples:
+      - {cmd: "amass enum -passive -d example.com", desc: "Passive subdomain enumeration"}
+    cheatsheet_url: https://github.com/owasp-amass/amass/blob/master/doc/user_guide.md
+    requires_auth_scope: true
+
+  - name: dnsenum
+    category: information-gathering
+    binary: dnsenum
+    install: sudo apt install dnsenum
+    description: DNS enumeration of records, zone transfers and subdomain brute force.
+    common_flags:
+      --enum: Shortcut for threads, whois and reverse lookups
+      -f: Wordlist for subdomain brute force
+      --noreverse: Skip reverse lookups
+    examples:
+      - {cmd: "dnsenum --enum example.com", desc: "Enumerate DNS for a domain"}
+    requires_auth_scope: true
+
+  - name: fierce
+    category: information-gathering
+    binary: fierce
+    install: sudo apt install fierce
+    description: DNS reconnaissance for locating non-contiguous IP space.
+    common_flags:
+      --domain: Target domain
+      --subdomain-file: Wordlist of subdomains
+    examples:
+      - {cmd: "fierce --domain example.com", desc: "Scan a domain's DNS"}
+    requires_auth_scope: true
+
+  - name: sublist3r
+    category: information-gathering
+    binary: sublist3r
+    install: sudo apt install sublist3r
+    description: Passive subdomain enumeration using search engines and public sources.
+    common_flags:
+      -d: Target domain
+      -o: Output file
+      -b: Enable brute force (uses subbrute)
+    examples:
+      - {cmd: "sublist3r -d example.com", desc: "Enumerate subdomains"}
+
+  - name: masscan
+    category: information-gathering
+    binary: masscan
+    install: sudo apt install masscan
+    description: Very fast asynchronous TCP port scanner.
+    common_flags:
+      -p: Ports to scan
+      --rate: Packets per second
+      -oL: List output file
+      --exclude: Addresses to skip
+    examples:
+      - {cmd: "sudo masscan -p80,443 192.0.2.0/24 --rate 1000", desc: "Scan web ports at a polite rate"}
+    cheatsheet_url: https://github.com/robertdavidgraham/masscan
+    requires_auth_scope: true
+
+  - name: recon-ng
+    category: information-gathering
+    binary: recon-ng
+    install: sudo apt install recon-ng
+    description: Modular web reconnaissance framework with a Metasploit-like shell.
+    common_flags:
+      -w: Workspace name
+      -r: Run commands from a resource file
+    examples:
+      - {cmd: "recon-ng -w example", desc: "Open a workspace"}
+    interactive: true
+    requires_auth_scope: true
+
+  - name: whatweb
+    category: information-gathering
+    binary: whatweb
+    install: sudo apt install whatweb
+    description: Web technology fingerprinting (CMS, frameworks, servers, plugins).
+    common_flags:
+      -a: Aggression level 1-4
+      -v: Verbose plugin output
+      --log-brief: Brief log file
+    examples:
+      - {cmd: "whatweb -a 1 http://example.com", desc: "Stealthy fingerprint"}
+    requires_auth_scope: true
+
+  - name: enum4linux
+    category: information-gathering
+    binary: enum4linux
+    install: sudo apt install enum4linux
+    description: SMB/Windows enumeration of users, shares, groups and policies.
+    common_flags:
+      -a: All simple enumeration
+      -U: List users
+      -S: List shares
+      -u: Username
+      -p: Password
+    examples:
+      - {cmd: "enum4linux -a 192.0.2.10", desc: "Full simple enumeration"}
+    requires_auth_scope: true

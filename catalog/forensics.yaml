@@ -1,0 +1,46 @@
+tools:
+  - name: binwalk
+    category: forensics
+    binary: binwalk
+    install: sudo apt install binwalk
+    description: Firmware and binary analysis; finds and extracts embedded files.
+    common_flags:
+      -e: Extract known file types
+      -M: Recursive extraction (matryoshka)
+      -E: Entropy analysis
+    examples:
+      - {cmd: "binwalk -e firmware.bin", desc: "Extract embedded files"}
+
+  - name: volatility3
+    category: forensics
+    binary: vol
+    install: sudo apt install volatility3
+    description: Memory forensics framework.
+    common_flags:
+      -f: Memory image
+      windows.pslist: Plugin, list processes
+      windows.netscan: Plugin, list network connections
+    examples:
+      - {cmd: "vol -f memory.raw windows.pslist", desc: "List processes from a Windows image"}
+    cheatsheet_url: https://volatility3.readthedocs.io/
+
+  - name: autopsy
+    category: forensics
+    binary: autopsy
+    install: sudo apt install autopsy
+    description: Digital forensics platform with a web interface.
+    examples:
+      - {cmd: "autopsy", desc: "Start Autopsy"}
+    interactive: true
+
+  - name: exiftool
+    category: forensics
+    binary: exiftool
+    install: sudo apt install libimage-exiftool-perl
+    description: Read and write file metadata.
+    common_flags:
+      -r: Recurse into directories
+      -all=: Strip all metadata
+      -json: JSON output
+    examples:
+      - {cmd: "exiftool photo.jpg", desc: "Show all metadata"}

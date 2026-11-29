@@ -1,0 +1,68 @@
+tools:
+  - name: wireshark
+    category: sniffing-spoofing
+    binary: wireshark
+    install: sudo apt install wireshark
+    description: Graphical network protocol analyzer.
+    common_flags:
+      -i: Capture interface
+      -k: Start capture immediately
+      -r: Read a capture file
+    examples:
+      - {cmd: "wireshark -r capture.pcap", desc: "Open a capture file"}
+    interactive: true
+
+  - name: tshark
+    category: sniffing-spoofing
+    binary: tshark
+    install: sudo apt install tshark
+    description: Command-line network protocol analyzer.
+    common_flags:
+      -i: Capture interface
+      -r: Read a capture file
+      -f: Capture filter
+      -Y: Display filter
+      -w: Write to file
+    examples:
+      - {cmd: "tshark -r capture.pcap -Y http", desc: "Show HTTP packets from a capture"}
+
+  - name: tcpdump
+    category: sniffing-spoofing
+    binary: tcpdump
+    install: sudo apt install tcpdump
+    description: Command-line packet capture.
+    common_flags:
+      -i: Interface
+      -w: Write to pcap file
+      -r: Read pcap file
+      -nn: Do not resolve names or ports
+    examples:
+      - {cmd: "sudo tcpdump -i eth0 -nn port 80 -w web.pcap", desc: "Capture web traffic"}
+    requires_auth_scope: true
+
+  - name: bettercap
+    category: sniffing-spoofing
+    binary: bettercap
+    install: sudo apt install bettercap
+    description: Network attack and monitoring framework (MITM, ARP/DNS spoofing).
+    common_flags:
+      -iface: Interface
+      -caplet: Run a caplet script
+      -eval: Run commands at start
+    examples:
+      - {cmd: "sudo bettercap -iface eth0", desc: "Start an interactive session"}
+    interactive: true
+    requires_auth_scope: true
+
+  - name: responder
+    category: sniffing-spoofing
+    binary: responder
+    install: sudo apt install responder
+    description: LLMNR/NBT-NS/mDNS poisoner and rogue authentication server.
+    common_flags:
+      -I: Interface
+      -A: Analyze mode (listen only, no poisoning)
+      -v: Verbose
+    examples:
+      - {cmd: "sudo responder -I eth0 -A", desc: "Passive analyze mode"}
+    requires_auth_scope: true

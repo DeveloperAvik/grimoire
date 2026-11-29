@@ -1,0 +1,14 @@
+tools:
+  - name: steghide
+    category: crypto-stego
+    binary: steghide
+    install: sudo apt install steghide
+    description: Hide and extract data in JPEG, BMP, WAV and AU files.
+    common_flags:
+      embed: Embed data
+      extract: Extract data
+      -cf: Cover file
+      -ef: File to embed
+      -sf: Stego file
+    examples:
+      - {cmd: "steghide extract -sf image.jpg", desc: "Extract hidden data"}

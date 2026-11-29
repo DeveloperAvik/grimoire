@@ -1,0 +1,11 @@
+tools:
+  - name: sliver
+    category: c2
+    binary: sliver-server
+    install: sudo apt install sliver
+    description: Command-and-control framework for adversary emulation.
+    examples:
+      - {cmd: "sliver-server", desc: "Start the Sliver server console"}
+    cheatsheet_url: https://sliver.sh/docs
+    interactive: true
+    requires_auth_scope: true

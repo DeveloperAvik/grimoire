@@ -1,0 +1,40 @@
+tools:
+  - name: aircrack-ng
+    category: wireless
+    binary: aircrack-ng
+    install: sudo apt install aircrack-ng
+    description: WiFi security suite; cracks WEP and WPA/WPA2-PSK from captures.
+    common_flags:
+      -w: Wordlist
+      -b: Target BSSID
+      -e: Target ESSID
+    examples:
+      - {cmd: "aircrack-ng -w /usr/share/wordlists/rockyou.txt capture.cap", desc: "Crack a WPA handshake"}
+    requires_auth_scope: true
+
+  - name: kismet
+    category: wireless
+    binary: kismet
+    install: sudo apt install kismet
+    description: Wireless network and device detector, sniffer and IDS.
+    common_flags:
+      -c: Capture source (interface)
+      --no-ncurses: Disable the curses UI
+    examples:
+      - {cmd: "sudo kismet -c wlan0", desc: "Start capture on an interface"}
+    interactive: true
+    requires_auth_scope: true
+
+  - name: wifite
+    category: wireless
+    binary: wifite
+    install: sudo apt install wifite
+    description: Automated wireless auditing for WEP/WPA/WPS.
+    common_flags:
+      -i: Interface
+      --kill: Kill interfering processes
+      -b: Target BSSID
+    examples:
+      - {cmd: "sudo wifite -i wlan0", desc: "Scan and audit nearby networks"}
+    interactive: true
+    requires_auth_scope: true

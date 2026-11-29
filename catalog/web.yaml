@@ -39,3 +39,95 @@ tools:
     examples:
       - {cmd: "ffuf -u http://example.com/FUZZ -w /usr/share/wordlists/dirb/common.txt", desc: "Content discovery"}
     requires_auth_scope: true
+
+  - name: sqlmap
+    category: web
+    binary: sqlmap
+    install: sudo apt install sqlmap
+    description: Automatic SQL injection detection and exploitation.
+    common_flags:
+      -u: Target URL
+      --batch: Never ask for input, use defaults
+      --dbs: Enumerate databases
+      --level: Test level 1-5
+      --risk: Risk level 1-3
+    examples:
+      - {cmd: "sqlmap -u 'http://example.com/page.php?id=1' --batch", desc: "Test a parameter for SQL injection"}
+    cheatsheet_url: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+    requires_auth_scope: true
+
+  - name: wfuzz
+    category: web
+    binary: wfuzz
+    install: sudo apt install wfuzz
+    description: Web application fuzzer for parameters, paths and headers.
+    common_flags:
+      -w: Wordlist
+      --hc: Hide responses with these status codes
+      --hl: Hide responses with this line count
+      -c: Colorized output
+    examples:
+      - {cmd: "wfuzz -c -w /usr/share/wordlists/dirb/common.txt --hc 404 http://example.com/FUZZ", desc: "Path fuzzing"}
+    requires_auth_scope: true
+
+  - name: dirb
+    category: web
+    binary: dirb
+    install: sudo apt install dirb
+    description: Dictionary-based web content scanner.
+    common_flags:
+      -o: Output file
+      -X: File extensions to append
+      -r: Do not search recursively
+    examples:
+      - {cmd: "dirb http://example.com /usr/share/wordlists/dirb/common.txt", desc: "Directory discovery"}
+    requires_auth_scope: true
+
+  - name: wpscan
+    category: web
+    binary: wpscan
+    install: sudo apt install wpscan
+    description: WordPress vulnerability scanner.
+    common_flags:
+      --url: Target URL
+      -e: Enumerate (u users, p plugins, t themes)
+      --api-token: WPScan API token for vulnerability data
+    examples:
+      - {cmd: "wpscan --url http://example.com -e u", desc: "Enumerate users"}
+    cheatsheet_url: https://github.com/wpscanteam/wpscan
+    requires_auth_scope: true
+
+  - name: nuclei
+    category: web
+    binary: nuclei
+    install: sudo apt install nuclei
+    description: Template-based vulnerability scanner.
+    common_flags:
+      -u: Target URL
+      -t: Template or template directory
+      -severity: Filter by severity
+      -rl: Rate limit (requests per second)
+    examples:
+      - {cmd: "nuclei -u http://example.com -severity high,critical", desc: "Scan for high-severity issues"}
+    cheatsheet_url: https://docs.projectdiscovery.io/tools/nuclei/running
+    requires_auth_scope: true
+
+  - name: burpsuite
+    category: web
+    binary: burpsuite
+    install: sudo apt install burpsuite
+    description: Intercepting proxy and web testing platform (GUI).
+    examples:
+      - {cmd: "burpsuite", desc: "Launch Burp Suite"}
+    interactive: true
+    requires_auth_scope: true
+
+  - name: zaproxy
+    category: web
+    binary: zaproxy
+    install: sudo apt install zaproxy
+    description: OWASP ZAP intercepting proxy and web scanner (GUI).
+    examples:
+      - {cmd: "zaproxy", desc: "Launch OWASP ZAP"}
+    interactive: true
+    requires_auth_scope: true

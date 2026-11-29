@@ -1,0 +1,22 @@
+tools:
+  - name: ghidra
+    category: reverse-engineering
+    binary: ghidra
+    install: sudo apt install ghidra
+    description: NSA software reverse engineering suite with decompiler (GUI).
+    examples:
+      - {cmd: "ghidra", desc: "Launch Ghidra"}
+    interactive: true
+
+  - name: radare2
+    category: reverse-engineering
+    binary: r2
+    install: sudo apt install radare2
+    description: Reverse engineering framework and disassembler.
+    common_flags:
+      -A: Analyze all on load
+      -d: Debug the program
+      -q: Quiet
+    examples:
+      - {cmd: "r2 -A ./binary", desc: "Open a binary with analysis"}
+    interactive: true
