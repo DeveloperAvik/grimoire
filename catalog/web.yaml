@@ -131,3 +131,34 @@ tools:
       - {cmd: "zaproxy", desc: "Launch OWASP ZAP"}
     interactive: true
     requires_auth_scope: true
+
+  - name: feroxbuster
+    category: web
+    binary: feroxbuster
+    install: sudo apt install feroxbuster
+    description: Fast recursive content discovery.
+    common_flags:
+      -u: Target URL
+      -w: Wordlist
+      -x: File extensions
+      -t: Threads
+      -d: Recursion depth
+    examples:
+      - {cmd: "feroxbuster -u http://example.com -w /usr/share/wordlists/dirb/common.txt", desc: "Recursive content discovery"}
+    requires_auth_scope: true
+
+  - name: httpx
+    category: web
+    binary: httpx-toolkit
+    install: sudo apt install httpx-toolkit
+    description: HTTP probing toolkit for status, titles, technologies and more (ProjectDiscovery; binary is httpx-toolkit on Kali).
+    common_flags:
+      -l: File of hosts
+      -sc: Show status code
+      -title: Show page title
+      -td: Detect technologies
+      -silent: Print only results
+    examples:
+      - {cmd: "httpx-toolkit -l hosts.txt -sc -title -td", desc: "Probe a host list"}
+    cheatsheet_url: https://docs.projectdiscovery.io/tools/httpx/usage
+    requires_auth_scope: true

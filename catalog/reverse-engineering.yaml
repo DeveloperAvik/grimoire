@@ -20,3 +20,19 @@ tools:
     examples:
       - {cmd: "r2 -A ./binary", desc: "Open a binary with analysis"}
     interactive: true
+
+  - name: frida
+    category: reverse-engineering
+    binary: frida
+    install: pip install frida-tools
+    description: Dynamic instrumentation toolkit for hooking running processes.
+    common_flags:
+      -U: Connect to a USB device
+      -f: Spawn a program or package
+      -n: Attach to a process by name
+      -l: Load a script
+    examples:
+      - {cmd: "frida-ps -U", desc: "List processes on a USB device"}
+      - {cmd: "frida -U -f com.example.app -l hook.js", desc: "Spawn an app with a script"}
+    cheatsheet_url: https://frida.re/docs/frida-cli/
+    interactive: true

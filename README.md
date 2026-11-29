@@ -374,7 +374,7 @@ detect  identify  protect  respond  recover  reporting  uncategorized
 
 ### What is cataloged today
 
-The repository ships **54 curated tools** across 13 categories: information-gathering (12), web (10), vulnerability (3), passwords (6), sniffing-spoofing (5), exploitation (1), post-exploitation (4), c2 (1), wireless (3), forensics (4), reverse-engineering (2), crypto-stego (1) and reporting (2). Browse them with `grimoire list`. The generated tier is produced on a Kali machine, reviewed, and committed separately, as described next.
+The repository ships **65 curated tools** across 14 categories: information-gathering (16), web (12), vulnerability (3), passwords (6), sniffing-spoofing (5), exploitation (1), post-exploitation (7), c2 (1), wireless (3), forensics (4), reverse-engineering (3), crypto-stego (1), windows-resources (1) and reporting (2). Browse them with `grimoire list`. The generated tier is produced on a Kali machine, reviewed, and committed separately, as described next.
 
 Interactive frameworks (for example Metasploit or Sliver) are documented and launched directly, never wrapped by `run`. Entries for exploitation, post-exploitation and C2 tools follow the same rules as everything else: documentation plus a launcher entry, subject to the same scope gating and audit logging.
 

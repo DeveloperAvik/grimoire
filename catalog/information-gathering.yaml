@@ -161,3 +161,68 @@ tools:
     examples:
       - {cmd: "enum4linux -a 192.0.2.10", desc: "Full simple enumeration"}
     requires_auth_scope: true
+
+  - name: nmap-nse
+    category: information-gathering
+    binary: nmap
+    install: sudo apt install nmap
+    description: Nmap Scripting Engine reference for common script categories and usage.
+    common_flags:
+      -sC: Run default scripts
+      --script: Script, category or comma-separated list
+      --script-args: Arguments passed to scripts
+      --script-help: Show help for a script
+    examples:
+      - {cmd: "nmap -sC -sV 192.0.2.10", desc: "Default scripts plus version detection"}
+      - {cmd: "nmap --script vuln 192.0.2.10", desc: "Run the vuln category"}
+      - {cmd: "nmap --script http-enum -p80,443 192.0.2.10", desc: "Enumerate common web paths"}
+      - {cmd: "nmap --script-help smb-enum-shares", desc: "Read a script's documentation"}
+    cheatsheet_url: https://nmap.org/nsedoc/
+    requires_auth_scope: true
+
+  - name: subfinder
+    category: information-gathering
+    binary: subfinder
+    install: sudo apt install subfinder
+    description: Passive subdomain discovery from public sources.
+    common_flags:
+      -d: Target domain
+      -dL: File of domains
+      -all: Use all sources
+      -silent: Print only subdomains
+      -o: Output file
+    examples:
+      - {cmd: "subfinder -d example.com -silent", desc: "List subdomains"}
+    cheatsheet_url: https://docs.projectdiscovery.io/tools/subfinder/usage
+    requires_auth_scope: true
+
+  - name: smbclient
+    category: information-gathering
+    binary: smbclient
+    install: sudo apt install smbclient
+    description: FTP-like client for SMB/CIFS shares.
+    common_flags:
+      -L: List shares on a host
+      -N: No password (anonymous)
+      -U: Username
+      -c: Run commands then exit
+    examples:
+      - {cmd: "smbclient -L //192.0.2.10 -N", desc: "List shares anonymously"}
+      - {cmd: "smbclient //192.0.2.10/share -U user", desc: "Connect to a share"}
+    requires_auth_scope: true
+
+  - name: ldapsearch
+    category: information-gathering
+    binary: ldapsearch
+    install: sudo apt install ldap-utils
+    description: Query LDAP directories such as Active Directory.
+    common_flags:
+      -x: Simple authentication
+      -H: LDAP URI
+      -b: Search base DN
+      -D: Bind DN
+      -W: Prompt for password
+    examples:
+      - {cmd: "ldapsearch -x -H ldap://192.0.2.10 -s base namingContexts", desc: "Find naming contexts anonymously"}
+      - {cmd: "ldapsearch -x -H ldap://192.0.2.10 -b 'dc=example,dc=com'", desc: "Dump a base DN"}
+    requires_auth_scope: true

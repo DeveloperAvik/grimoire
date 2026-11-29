@@ -1,0 +1,15 @@
+tools:
+  - name: mimikatz
+    category: windows-resources
+    binary: mimikatz
+    install: sudo apt install mimikatz
+    description: Windows credential extraction tool (Windows binaries shipped in Kali).
+    common_flags:
+      privilege::debug: Request debug privilege
+      sekurlsa::logonpasswords: Dump credentials from LSASS
+      lsadump::sam: Dump the SAM database
+    examples:
+      - {cmd: "mimikatz", desc: "Start the interactive prompt (run on a Windows host in scope)"}
+    cheatsheet_url: https://github.com/gentilkiwi/mimikatz/wiki
+    interactive: true
+    requires_auth_scope: true
