@@ -226,3 +226,19 @@ tools:
       - {cmd: "ldapsearch -x -H ldap://192.0.2.10 -s base namingContexts", desc: "Find naming contexts anonymously"}
       - {cmd: "ldapsearch -x -H ldap://192.0.2.10 -b 'dc=example,dc=com'", desc: "Dump a base DN"}
     requires_auth_scope: true
+
+  - name: rustscan
+    category: information-gathering
+    binary: rustscan
+    install: sudo apt install rustscan
+    description: Very fast port scanner that hands open ports to nmap.
+    common_flags:
+      -a: Target address(es)
+      -p: Ports
+      -r: Port range
+      --ulimit: Raise the open file limit
+      --: Pass the remaining arguments to nmap
+    examples:
+      - {cmd: "rustscan -a 192.0.2.10 -- -sV", desc: "Find open ports, then service-scan them with nmap"}
+    cheatsheet_url: https://github.com/RustScan/RustScan/wiki
+    requires_auth_scope: true

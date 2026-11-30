@@ -30,7 +30,7 @@ def curated():
 
 
 def test_catalog_not_empty(curated):
-    assert len(curated) >= 60
+    assert len(curated) >= 70
 
 
 def test_categories_are_known(curated):
@@ -53,7 +53,7 @@ def test_every_tool_has_an_example(curated):
 def test_example_commands_use_the_tools_binary(curated):
     for t in curated.values():
         for e in t.examples:
-            first = re.sub(r"^sudo\s+", "", e.cmd).split()[0]
+            first = re.sub(r"^sudo\s+", "", e.cmd).split()[0].rsplit("/", 1)[-1]
             assert first.startswith(t.binary) or t.binary.startswith(first), f"{t.name}: {e.cmd}"
             assert e.desc.strip(), t.name
 

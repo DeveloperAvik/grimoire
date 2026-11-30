@@ -162,3 +162,46 @@ tools:
       - {cmd: "httpx-toolkit -l hosts.txt -sc -title -td", desc: "Probe a host list"}
     cheatsheet_url: https://docs.projectdiscovery.io/tools/httpx/usage
     requires_auth_scope: true
+
+  - name: arjun
+    category: web
+    binary: arjun
+    install: sudo apt install arjun
+    description: HTTP parameter discovery.
+    common_flags:
+      -u: Target URL
+      -m: Method (GET, POST, JSON)
+      -w: Wordlist
+      -o: Output file
+    examples:
+      - {cmd: "arjun -u http://example.com/endpoint", desc: "Find hidden GET parameters"}
+    requires_auth_scope: true
+
+  - name: dalfox
+    category: web
+    binary: dalfox
+    install: sudo apt install dalfox
+    description: Parameter analysis and XSS scanner.
+    common_flags:
+      url: Scan a single URL
+      file: Scan URLs from a file
+      -b: Blind XSS callback URL
+      --cookie: Cookie header value
+    examples:
+      - {cmd: "dalfox url 'http://example.com/search?q=test'", desc: "Scan a URL for XSS"}
+    cheatsheet_url: https://dalfox.hahwul.com/
+    requires_auth_scope: true
+
+  - name: ghauri
+    category: web
+    binary: ghauri
+    install: sudo apt install ghauri
+    description: Automated SQL injection detection and exploitation.
+    common_flags:
+      -u: Target URL
+      --batch: Never ask for input
+      --dbs: Enumerate databases
+      --level: Detection level
+    examples:
+      - {cmd: "ghauri -u 'http://example.com/page.php?id=1' --batch", desc: "Test a parameter for SQL injection"}
+    requires_auth_scope: true
