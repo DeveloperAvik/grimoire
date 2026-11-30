@@ -187,7 +187,7 @@ def test_confirm_eof_is_aborted(sandbox, monkeypatch):
     assert [r["outcome"] for r in audit_lines(sandbox)] == ["aborted"]
 
 
-SCHEMA = {"ts", "tool", "binary", "argv", "cwd", "scope_ref", "dry_run", "outcome", "exit_code"}
+SCHEMA = {"ts", "tool", "binary", "argv", "cwd", "scope_ref", "engagement", "dry_run", "outcome", "exit_code", "scope_override", "output_dir"}
 
 
 def test_every_outcome_has_full_schema(sandbox, monkeypatch):

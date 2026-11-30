@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,7 +19,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, scoping, updater
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -259,6 +262,8 @@ def _audit(
     outcome: str,
     exit_code: int | None,
     name: str | None = None,
+    scope_override: bool = False,
+    output_dir: Path | None = None,
 ) -> None:
     """Write exactly one audit line. `name` is used when the tool did not resolve."""
     scope = engagement.load_scope()
@@ -270,28 +275,101 @@ def _audit(
             "argv": argv,
             "cwd": os.getcwd(),
             "scope_ref": scope["authorization_ref"] if scope else None,
+            "engagement": scope.get("name") if scope else None,
             "dry_run": dry_run,
             "outcome": outcome,
             "exit_code": exit_code,
+            "scope_override": scope_override,
+            "output_dir": str(output_dir) if output_dir else None,
         }
     )
 
 
-@app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
-def run(
-    ctx: typer.Context,
-    tool_name: str = typer.Argument(..., help="Tool to run; everything after it is passed through."),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Show the command and log it, but do not execute."),
-    assume_yes: bool = typer.Option(False, "--yes", "-y", help="Skip the y/N confirmation (never the legal banner)."),
+def _stamp() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _new_run_dir(parent: Path, label: str) -> Path:
+    base = f"{_stamp()}-{engagement.slug(label, 'run')}"
+    path = parent / base
+    n = 1
+    while path.exists():
+        n += 1
+        path = parent / f"{base}-{n}"
+    path.mkdir(parents=True, mode=0o700)
+    return path
+
+
+def _stream_and_capture(argv: list[str], run_dir: Path, tool: Tool, scope: dict | None) -> int:
+    """Run argv, tee combined stdout/stderr to the terminal and run_dir/output.log, write meta.json.
+
+    The tool sees a pipe, not a TTY, so some tools drop colour or buffer differently.
+    """
+    started = engagement.now()
+    digest = hashlib.sha256()
+    size = 0
+    log = run_dir / "output.log"
+    out = getattr(sys.stdout, "buffer", None)
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    reader = getattr(proc.stdout, "read1", proc.stdout.read)
+    try:
+        with log.open("wb") as fh:
+            while True:
+                chunk = reader(65536)
+                if not chunk:
+                    break
+                fh.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+                if out is not None:
+                    out.write(chunk)
+                    out.flush()
+                else:
+                    sys.stdout.write(chunk.decode("utf-8", "replace"))
+        rc = proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        proc.wait()
+        rc = 130
+    log.chmod(0o600)
+    meta = {
+        "tool": tool.name,
+        "binary": tool.binary,
+        "argv": argv,
+        "started": started,
+        "finished": engagement.now(),
+        "exit_code": rc,
+        "engagement": scope.get("name") if scope else None,
+        "scope_ref": scope["authorization_ref"] if scope else None,
+        "output_bytes": size,
+        "output_sha256": digest.hexdigest(),
+        "grimoire_version": __version__,
+    }
+    meta_path = run_dir / "meta.json"
+    meta_path.write_text(json.dumps(meta, indent=2) + "\n")
+    meta_path.chmod(0o600)
+    return rc
+
+
+def _run_tool(
+    tool_name: str,
+    args: list[str],
+    dry_run: bool,
+    assume_yes: bool,
+    save: bool = False,
+    out: Path | None = None,
+    ignore_scope: bool = False,
 ) -> None:
-    """Show the exact command, confirm, then execute it with output streamed."""
+    """Shared body of `run` and playbook steps. Always ends by raising typer.Exit."""
     # 1. legal banner (never auto-accepted)
     if not engagement.has_accepted():
         console.print(Panel(BANNER, border_style="red", title="Legal notice"))
         answer = _prompt("Type I AGREE to continue")
         if answer != "I AGREE":
             console.print("[red]Not accepted. Exiting.[/]")
-            _audit(None, [tool_name, *ctx.args], dry_run, "banner_declined", 1, name=tool_name)
+            _audit(None, [tool_name, *args], dry_run, "banner_declined", 1, name=tool_name)
             raise typer.Exit(1)
         engagement.record_acceptance()
 
@@ -302,12 +380,12 @@ def run(
         matches = catalog.search(tools, tool_name)
         if not matches:
             console.print(f"[red]Unknown tool[/] {escape(repr(tool_name))}. Try `grimoire search`.")
-            _audit(None, [tool_name, *ctx.args], dry_run, "not_found", 1, name=tool_name)
+            _audit(None, [tool_name, *args], dry_run, "not_found", 1, name=tool_name)
             raise typer.Exit(1)
         tool = matches[0]
         console.print(f"[dim]No exact match; using closest: {tool.name}[/]")
 
-    argv = [tool.binary, *ctx.args]
+    argv = [tool.binary, *args]
 
     # 3. interactive frameworks are never wrapped
     if tool.interactive:
@@ -336,33 +414,220 @@ def run(
             raise typer.Exit(1)
         engagement.save_scope(ref, targets)
     scope = engagement.load_scope()
+    override = False
     if scope:
         console.print(
             f"[bold]Active scope:[/] {escape(scope['authorization_ref'])} -> {escape(scope['targets'])}"
         )
+    if scope and tool.requires_auth_scope:
+        if engagement.scope_expired(scope):
+            console.print(
+                f"[red]Scope {escape(scope['authorization_ref'])} expired on {escape(str(scope['expires']))}.[/] "
+                "Renew it with `grimoire scope set` or switch with `grimoire scope use`."
+            )
+            _audit(tool, argv, dry_run, "scope_expired", 1)
+            raise typer.Exit(1)
+        bad = [v for v in scoping.evaluate(args, scope) if v.status != "ok"]
+        if bad:
+            for v in bad:
+                label = "excluded" if v.status == "out_of_scope" else "not in scope"
+                console.print(f"[red]{escape(v.target)}[/]: {label} ({escape(v.detail)})")
+            excluded = any(v.status == "out_of_scope" for v in bad)
+            if excluded or not ignore_scope:
+                hint = "" if excluded else " Use --ignore-scope to override (this is logged)."
+                console.print(f"[red]Refusing to run: target outside the engagement scope.[/]{hint}")
+                _audit(tool, argv, dry_run, "out_of_scope" if excluded else "target_not_in_scope", 1)
+                raise typer.Exit(1)
+            override = True
+            console.print("[yellow]--ignore-scope: continuing; the override is recorded in the audit log.[/]")
 
     # 6. show exact command
     console.print(f"[bold]Command:[/] [green]{escape(shlex.join(argv))}[/]")
+    run_dir: Path | None = None
+    if save:
+        run_dir = out if out is not None else engagement.runs_dir(scope) / f"{_stamp()}-{engagement.slug(tool.name)}"
+        console.print(f"[dim]Output will be saved to {escape(str(run_dir))}[/]")
     if dry_run:
         console.print("\\[dry-run] not executed")
-        _audit(tool, argv, True, "dry_run", None)
+        _audit(tool, argv, True, "dry_run", None, scope_override=override)
         raise typer.Exit(0)
     if not assume_yes and not _confirm("Execute?"):
         console.print("Aborted.")
-        _audit(tool, argv, False, "aborted", None)
+        _audit(tool, argv, False, "aborted", None, scope_override=override)
         raise typer.Exit(0)
 
     # 7. execute: list args, no shell, streamed to the terminal
     try:
-        rc = subprocess.run(argv).returncode
+        if run_dir is not None:
+            run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            rc = _stream_and_capture(argv, run_dir, tool, scope)
+        else:
+            rc = subprocess.run(argv).returncode
     except OSError as exc:
         console.print(f"[red]Failed to execute:[/] {escape(str(exc))}")
-        _audit(tool, argv, False, "launch_failed", 127)
+        _audit(tool, argv, False, "launch_failed", 127, scope_override=override, output_dir=run_dir)
         raise typer.Exit(127)
 
     # 8. audit
-    _audit(tool, argv, False, "executed", rc)
+    _audit(tool, argv, False, "executed", rc, scope_override=override, output_dir=run_dir)
     raise typer.Exit(rc)
+
+
+@app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
+def run(
+    ctx: typer.Context,
+    tool_name: str = typer.Argument(..., help="Tool to run; everything after it is passed through."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the command and log it, but do not execute."),
+    assume_yes: bool = typer.Option(False, "--yes", "-y", help="Skip the y/N confirmation (never the legal banner)."),
+    save: bool = typer.Option(False, "--save", help="Save combined output and metadata under the engagement's runs directory."),
+    out: Optional[Path] = typer.Option(None, "--out", help="Save output to this directory (implies --save)."),
+    ignore_scope: bool = typer.Option(False, "--ignore-scope", help="Run even if a target is not in scope (logged; never overrides exclusions)."),
+) -> None:
+    """Show the exact command, confirm, then execute it with output streamed."""
+    _run_tool(tool_name, list(ctx.args), dry_run, assume_yes, save or out is not None, out, ignore_scope)
+
+
+scope_app = typer.Typer(help="Manage engagement scope: in/out-of-scope targets, expiry, named engagements.", no_args_is_help=True)
+app.add_typer(scope_app, name="scope")
+
+
+def _print_scope(scope: dict) -> None:
+    allowed, excluded = scoping.scope_entries(scope)
+    table = Table(show_header=False, box=None)
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("Engagement", escape(scope.get("name") or "-"))
+    table.add_row("Authorization", escape(scope["authorization_ref"]))
+    table.add_row("Targets", escape(scope["targets"]))
+    table.add_row("Enforced in-scope", escape(", ".join(map(str, allowed))) or "[yellow]none parsed; targets are not checked[/]")
+    table.add_row("Excluded", escape(", ".join(map(str, excluded))) or "-")
+    exp = scope.get("expires")
+    state = " [red](EXPIRED)[/]" if engagement.scope_expired(scope) else ""
+    table.add_row("Expires", (escape(exp) + state) if exp else "-")
+    console.print(table)
+
+
+@scope_app.command("show")
+def scope_show() -> None:
+    """Show the active scope."""
+    scope = engagement.load_scope()
+    if scope is None:
+        console.print("[yellow]No active scope.[/] Create one with `grimoire scope set`.")
+        raise typer.Exit(1)
+    _print_scope(scope)
+
+
+@scope_app.command("set")
+def scope_set(
+    ref: Optional[str] = typer.Option(None, "--ref", help="Authorization reference (ticket / contract id)."),
+    in_scope: Optional[str] = typer.Option(None, "--in", help="In-scope hosts, CIDRs, domains (comma separated)."),
+    out_of_scope: Optional[str] = typer.Option(None, "--out", help="Excluded hosts, CIDRs, domains (comma separated)."),
+    expires: Optional[str] = typer.Option(None, "--expires", help="Last day of the engagement, YYYY-MM-DD."),
+    name: Optional[str] = typer.Option(None, "--name", help="Engagement name (default: derived from --ref)."),
+) -> None:
+    """Record the active scope and save it as a named engagement. Do not enter secrets."""
+    ref = ref or _prompt("Authorization reference (ticket / contract id)")
+    in_text = in_scope or _prompt("In-scope targets (hosts, CIDRs, domains; comma separated)")
+    if not ref or not in_text:
+        console.print("[red]Both an authorization reference and in-scope targets are required.[/]")
+        raise typer.Exit(1)
+    entries = scoping.split_entries(in_text)
+    unparsed = [e for e in entries if scoping.parse_entry(e) is None]
+    if unparsed:
+        console.print(f"[red]Cannot parse as IP, CIDR or domain:[/] {escape(', '.join(unparsed))}")
+        raise typer.Exit(1)
+    excl = scoping.split_entries(out_of_scope) if out_of_scope else []
+    bad_excl = [e for e in excl if scoping.parse_entry(e) is None]
+    if bad_excl:
+        console.print(f"[red]Cannot parse exclusions:[/] {escape(', '.join(bad_excl))}")
+        raise typer.Exit(1)
+    if expires:
+        try:
+            expires = engagement.parse_expiry(expires)
+        except ValueError:
+            console.print("[red]--expires must be YYYY-MM-DD.[/]")
+            raise typer.Exit(1)
+    scope = engagement.save_scope(ref, in_text, name=name, in_scope=entries, out_of_scope=excl, expires=expires)
+    console.print("[green]Scope recorded.[/]")
+    _print_scope(scope)
+
+
+@scope_app.command("list")
+def scope_list() -> None:
+    """List saved engagements (the active one is marked)."""
+    saved = engagement.list_scopes()
+    if not saved:
+        console.print("[dim]No saved engagements.[/]")
+        return
+    active = (engagement.load_scope() or {}).get("name")
+    table = Table()
+    for col in ("", "Name", "Authorization", "Targets", "Expires"):
+        table.add_column(col)
+    for sc in saved:
+        table.add_row("*" if sc.get("name") == active else "", escape(sc.get("name", "-")),
+                      escape(sc["authorization_ref"]), escape(sc["targets"]), escape(sc.get("expires", "-")))
+    console.print(table)
+
+
+@scope_app.command("use")
+def scope_use(name: str = typer.Argument(..., help="Saved engagement name.")) -> None:
+    """Switch the active scope to a saved engagement."""
+    scope = engagement.use_scope(name)
+    if scope is None:
+        console.print(f"[red]No saved engagement {escape(repr(name))}.[/] See `grimoire scope list`.")
+        raise typer.Exit(1)
+    console.print(f"[green]Active engagement:[/] {escape(scope['name'])}")
+
+
+@scope_app.command("clear")
+def scope_clear() -> None:
+    """Clear the active scope (saved engagements are kept)."""
+    console.print("Active scope cleared." if engagement.clear_scope() else "[dim]No active scope.[/]")
+
+
+@scope_app.command("check")
+def scope_check(targets: list[str] = typer.Argument(..., help="Hosts, IPs, CIDRs or URLs to test.")) -> None:
+    """Report whether targets fall inside the active scope. Exits 1 if any do not."""
+    scope = engagement.load_scope()
+    if scope is None:
+        console.print("[yellow]No active scope.[/]")
+        raise typer.Exit(1)
+    verdicts = scoping.evaluate(targets, scope)
+    if not verdicts:
+        console.print("[yellow]Nothing to check[/]: no targets recognised, or the scope has no parseable entries.")
+        raise typer.Exit(1)
+    colour = {"ok": "green", "not_in_scope": "red", "out_of_scope": "red"}
+    for v in verdicts:
+        console.print(f"[{colour[v.status]}]{v.status:<13}[/] {escape(v.target)}")
+    raise typer.Exit(0 if all(v.status == "ok" for v in verdicts) else 1)
+
+
+@app.command()
+def runs(
+    count: int = typer.Option(10, "--count", "-n", help="How many recent runs to show."),
+    all_engagements: bool = typer.Option(False, "--all", help="Include every engagement, not only the active one."),
+) -> None:
+    """List runs saved with `run --save`, newest first."""
+    scope = engagement.load_scope()
+    root = engagement.runs_dir(scope).parent if all_engagements else engagement.runs_dir(scope)
+    metas = sorted(root.rglob("meta.json"), key=lambda p: p.parent.name, reverse=True)
+    rows = []
+    for path in metas:
+        try:
+            m = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        rows.append((path.parent, m))
+    if not rows:
+        console.print("[dim]No saved runs. Use `run --save`.[/]")
+        return
+    table = Table()
+    for col in ("Started", "Tool", "Exit", "Bytes", "Directory"):
+        table.add_column(col)
+    for d, m in rows[:count]:
+        table.add_row(escape(str(m.get("started", "-"))), escape(str(m.get("tool", "-"))),
+                      str(m.get("exit_code", "-")), str(m.get("output_bytes", "-")), escape(str(d)))
+    console.print(table)
 
 
 @app.command()
@@ -455,7 +720,9 @@ SHELL_HELP = """[bold]Commands[/]
   list [-c CATEGORY]   tools by category with install status
   search QUERY         fuzzy search
   info TOOL            curated usage + system docs (a bare tool name works too)
-  run TOOL [ARGS]      show command, confirm, execute (use --dry-run to preview)
+  run TOOL [ARGS]      show command, confirm, execute (--dry-run to preview, --save to keep output)
+  scope show|set|list|use|clear|check   engagement scope, exclusions, expiry
+  runs                 saved run output for this engagement
   detect               installed tools and versions
   doctor [--urls] [--missing]  catalog health check
   export [-f md|json] [-c CATEGORY] [-o FILE]  dump the catalog

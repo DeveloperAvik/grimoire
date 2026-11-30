@@ -82,7 +82,7 @@ def test_unparseable_line_logs_bad_input(cmd, tmp_path):
     assert rec["outcome"] == "bad_input" and rec["exit_code"] == 2
     assert rec["tool"] is None and rec["argv"] is None and rec["binary"] is None
     assert rec["dry_run"] is False and rec["scope_ref"] is None
-    assert set(rec) == {"ts", "tool", "binary", "argv", "cwd", "scope_ref", "dry_run", "outcome", "exit_code"}
+    assert set(rec) == {"ts", "tool", "binary", "argv", "cwd", "scope_ref", "engagement", "dry_run", "outcome", "exit_code", "scope_override", "output_dir"}
 
 
 def test_usage_error_logs_bad_input_and_message_is_shown(cmd, tmp_path, capsys):
