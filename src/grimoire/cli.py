@@ -19,7 +19,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, installer, playbooks, scoping, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, installer, playbooks, scoping, updater, wordlists
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -137,17 +137,35 @@ def _version(tool: Tool) -> str:
 @app.command("list")
 def list_tools(
     category: Optional[str] = typer.Option(None, "--category", "-c", help="Only show this category."),
+    tag: Optional[str] = typer.Option(None, "--tag", "-t", help="Only tools with this tag (e.g. recon, sqli, active-directory)."),
+    installed_only: bool = typer.Option(False, "--installed", help="Only tools installed on this host."),
+    missing_only: bool = typer.Option(False, "--missing", help="Only tools not installed on this host."),
 ) -> None:
     """List cataloged tools grouped by category."""
+    if installed_only and missing_only:
+        console.print("[red]--installed and --missing are mutually exclusive.[/]")
+        raise typer.Exit(1)
     tools = _load()
+    filtered = bool(tag or installed_only or missing_only)
+    if tag:
+        wanted_tag = tag.strip().lower()
+        known_tags = sorted({t for tool in tools.values() for t in tool.tags})
+        if wanted_tag not in known_tags:
+            console.print(f"[red]Unknown tag[/] {escape(repr(tag))}. Known: {escape(', '.join(known_tags))}")
+            raise typer.Exit(1)
+        tools = {k: v for k, v in tools.items() if wanted_tag in v.tags}
+    if installed_only:
+        tools = {k: v for k, v in tools.items() if _installed(v)}
+    if missing_only:
+        tools = {k: v for k, v in tools.items() if not _installed(v)}
     groups = catalog.by_phase(tools, category)
     if not groups:
         wanted = category.strip().lower() if category else ""
-        known = {t.category for t in tools.values()} | set(KNOWN_CATEGORY_ORDER)
-        if wanted not in known:
+        known = {t.category for t in _load().values()} | set(KNOWN_CATEGORY_ORDER)
+        if category and wanted not in known:
             console.print(f"[red]Unknown category[/] {escape(repr(category))}. Known: {', '.join(sorted(known))}")
             raise typer.Exit(1)
-        console.print("[yellow]No tools in that category.[/]")
+        console.print("[yellow]No tools match those filters.[/]" if filtered or category else "[yellow]No tools in that category.[/]")
         return
     for phase, members in groups.items():
         table = Table(title=phase, title_justify="left", expand=False)
@@ -195,8 +213,17 @@ def info(tool_name: str = typer.Argument(..., help="Tool name (typos are fuzzy-m
         f"Category: {tool.category}    Binary: {tool.binary}",
         f"Installed: {'[green]yes[/]' if installed else '[red]no[/]'}",
     ]
+    if tool.tags:
+        head.append(f"Tags: {escape(', '.join(tool.tags))}")
     if not installed and tool.install:
         head.append(f"Install: [bold]{escape(tool.install)}[/]")
+    if tool.alternatives:
+        parts = []
+        for name in tool.alternatives:
+            alt = tools.get(name.lower())
+            mark = "" if alt is None else (" [green](installed)[/]" if _installed(alt) else "")
+            parts.append(f"{escape(name)}{mark}")
+        head.append(f"Alternatives: {', '.join(parts)}")
     if tool.source == "generated":
         head.append("[dim]Generated metadata entry: no curated examples, see system docs below.[/]")
     if tool.requires_auth_scope:
@@ -799,6 +826,22 @@ def playbook_run(
             raise typer.Exit(1)
         values[key] = answer
 
+    for key, value in list(values.items()):
+        if not wordlists.is_reference(value):
+            continue
+        ref = value[len(wordlists.PREFIX):]
+        hit = wordlists.resolve(ref)
+        if hit is None and dry_run:
+            hit = Path(wordlists.expected(ref) or ref)
+            console.print(f"[yellow]No {escape(ref)} wordlist on this host; the dry run assumes {escape(str(hit))}.[/]")
+        if hit is None:
+            console.print(
+                f"[red]No wordlist found for {escape(repr(ref))}.[/] See `grimoire wordlists --all`, "
+                f"or pass your own: -v {escape(key)}=/path/to/list.txt"
+            )
+            raise typer.Exit(1)
+        values[key] = str(hit)
+
     scope = engagement.load_scope()
     out_dir = engagement.runs_dir(scope) / f"{_stamp()}-playbook-{pb.name}"
     values["out"] = str(out_dir)
@@ -901,8 +944,62 @@ def detect() -> None:
     console.print(f"[bold]{found}/{len(tools)} installed[/]")
 
 
+@app.command("wordlists")
+def wordlists_cmd(
+    kind: Optional[str] = typer.Option(None, "--kind", "-k", help="Only this kind: " + ", ".join(wordlists.kinds()) + "."),
+    show_all: bool = typer.Option(False, "--all", help="Include wordlists that are not on this host."),
+    path_of: Optional[str] = typer.Option(None, "--path", help="Print only the path of a wordlist name or kind (exit 1 if none)."),
+) -> None:
+    """Show common wordlists and where they are on this host. Read-only."""
+    if path_of:
+        hit = wordlists.resolve(path_of)
+        if hit is None:
+            console.print(f"[red]No wordlist found for[/] {escape(repr(path_of))}", highlight=False)
+            raise typer.Exit(1)
+        print(hit)
+        return
+    if kind and kind.lower() not in wordlists.kinds():
+        console.print(f"[red]Unknown kind[/] {escape(repr(kind))}. Known: {', '.join(wordlists.kinds())}")
+        raise typer.Exit(1)
+    table = Table()
+    for col in ("Name", "Kind", "Size", "Path"):
+        table.add_column(col)
+    shown = 0
+    for wl in wordlists.REGISTRY:
+        if kind and wl.kind != kind.lower():
+            continue
+        hit = wordlists.locate(wl)
+        gz = None if hit else wordlists.compressed(wl)
+        if hit is None and gz is None and not show_all:
+            continue
+        shown += 1
+        if hit:
+            table.add_row(wl.name, wl.kind, _size(hit), escape(str(hit)))
+        elif gz:
+            table.add_row(wl.name, wl.kind, "[yellow]gzip[/]", escape(f"{gz} (run: gunzip -k {gz})"))
+        else:
+            table.add_row(wl.name, wl.kind, "[red]missing[/]", escape(wl.paths[0]))
+    if not shown:
+        console.print("[yellow]No known wordlists found.[/] Install some with `grimoire install seclists` or `apt install wordlists dirb`.")
+        return
+    console.print(table)
+
+
+def _size(path: Path) -> str:
+    try:
+        n = path.stat().st_size
+    except OSError:
+        return "-"
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return "-"
+
+
 @app.command()
 def doctor(
+
     urls: bool = typer.Option(False, "--urls", help="Also check that each cheatsheet URL is reachable (makes network requests)."),
     missing: bool = typer.Option(False, "--missing", help="List missing tools with their install commands."),
 ) -> None:
@@ -961,7 +1058,7 @@ def export(
 # --------------------------------------------------------------------------
 META = ("help", "clear", "exit", "quit", "history")
 SHELL_HELP = """[bold]Commands[/]
-  list [-c CATEGORY]   tools by category with install status
+  list [-c CAT] [-t TAG] [--installed|--missing]   tools by category with install status
   search QUERY         fuzzy search
   info TOOL            curated usage + system docs (a bare tool name works too)
   run TOOL [ARGS]      show command, confirm, execute (--dry-run to preview, --save to keep output)
@@ -969,6 +1066,7 @@ SHELL_HELP = """[bold]Commands[/]
   runs                 saved run output for this engagement
   playbook list|show|run NAME [--var k=v]   multi-step workflows
   detect               installed tools and versions
+  wordlists [--all]    common wordlists present on this host
   install TOOL...|--missing [-c CAT]   install via the catalog (apt/pip/pipx/go/cargo/gem/npm)
   doctor [--urls] [--missing]  catalog health check
   export [-f md|json] [-c CATEGORY] [-o FILE]  dump the catalog

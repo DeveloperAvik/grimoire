@@ -35,8 +35,12 @@ def to_markdown(tools: dict[str, Tool], category: str | None = None) -> str:
             suffix = f" _({', '.join(flags)})_" if flags else ""
             out += [f"### {t.name}{suffix}", "", t.description, ""]
             out.append(f"- Binary: `{t.binary}`")
+            if t.tags:
+                out.append(f"- Tags: {', '.join(t.tags)}")
             if t.install:
                 out.append(f"- Install: `{t.install}`")
+            if t.alternatives:
+                out.append(f"- Alternatives: {', '.join(t.alternatives)}")
             if t.cheatsheet_url:
                 out.append(f"- Reference: <{t.cheatsheet_url}>")
             out.append("")

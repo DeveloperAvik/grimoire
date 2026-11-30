@@ -10,7 +10,7 @@ runner = CliRunner()
 
 
 def tool(name="x", **kw):
-    base = dict(name=name, category="web", binary=name, description="d", install="apt install x",
+    base = dict(name=name, category="web", binary=name, description="d", install="apt install x", tags=["recon"],
                 examples=[Example(cmd=f"{name} 192.0.2.1", desc="e")])
     base.update(kw)
     return Tool(**base)
@@ -98,3 +98,11 @@ def test_piped_example_counts_if_any_stage_uses_the_binary():
     assert doctor.example_uses_binary("echo example.com | gau", "gau")
     assert doctor.example_uses_binary("sudo /opt/x/tool --a", "tool")
     assert not doctor.example_uses_binary("echo a | grep b", "gau")
+
+
+def test_lint_flags_bad_alternatives_and_missing_tags():
+    p = problems(tool("a", alternatives=["ghost", "a"], tags=[]))
+    assert any("'ghost' is not in the catalog" in m for m in p)
+    assert any("itself" in m for m in p)
+    assert any("no tags" in m for m in p)
+    assert problems(tool("a", alternatives=["b"]), tool("b")) == []

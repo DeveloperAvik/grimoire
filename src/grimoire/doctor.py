@@ -56,8 +56,15 @@ def lint(tools: dict[str, Tool]) -> list[Issue]:
         prior = seen.setdefault(t.binary, t.name)
         if prior != t.name and (prior, t.name) not in SHARED_BINARIES and (t.name, prior) not in SHARED_BINARIES:
             bad(f"shares binary {t.binary!r} with {prior}")
+        for alt in t.alternatives:
+            if alt.lower() not in tools:
+                bad(f"alternative {alt!r} is not in the catalog")
+            elif alt.lower() == t.name.lower():
+                bad("lists itself as an alternative")
         if t.source == "generated":
             continue
+        if not t.tags:
+            bad("no tags")
         if not t.install.strip():
             bad("no install command")
         if not t.examples:

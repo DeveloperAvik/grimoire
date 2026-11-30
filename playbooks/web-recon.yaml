@@ -5,7 +5,7 @@ vars:
     desc: Base URL, e.g. http://example.com
   wordlist:
     desc: Wordlist for content discovery
-    default: /usr/share/wordlists/dirb/common.txt
+    default: "@wordlist:web-content"
 steps:
   - tool: whatweb
     args: "-a 1 {target}"

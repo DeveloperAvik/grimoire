@@ -109,7 +109,8 @@ def search(tools: dict[str, Tool], keyword: str, limit: int = 10, cutoff: int = 
     for tool in tools.values():
         name_score = fuzz.WRatio(kw, tool.name.lower())
         desc_score = 100.0 if kw in tool.description.lower() else fuzz.partial_ratio(kw, tool.description.lower()) * 0.8
-        score = max(name_score, desc_score)
+        tag_score = 90.0 if kw in tool.tags else 0.0
+        score = max(name_score, desc_score, tag_score)
         if score >= cutoff:
             scored.append((score, tool))
     scored.sort(key=lambda s: (-s[0], s[1].name))

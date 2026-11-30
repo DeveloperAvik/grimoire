@@ -84,13 +84,14 @@ The first time you use `run` you will be shown a legal notice and asked to type 
 | Command | Purpose |
 |---|---|
 | [`list`](#list) | Tools grouped by category with installed status |
-| [`search`](#search) | Fuzzy search over names and descriptions |
+| [`search`](#search) | Fuzzy search over names, descriptions and tags |
 | [`info`](#info) | Curated usage, then system docs |
 | [`run`](#run) | Show the exact command, confirm, execute, log (optionally save output) |
 | [`scope`](#scope) | Engagement scope: in/out-of-scope targets, expiry, named engagements |
 | [`runs`](#runs) | List output saved with `run --save` |
 | [`install`](#install-1) | Install tools using the catalog's install commands |
 | [`playbook`](#playbook) | Multi-step workflows with variables |
+| [`wordlists`](#wordlists) | Common wordlists present on this host |
 | [`detect`](#detect) | Installed/missing report with versions |
 | [`doctor`](#doctor) | Catalog health check; optional missing-tool and link report |
 | [`export`](#export) | Dump the catalog as a Markdown cheatsheet or JSON |
@@ -104,6 +105,8 @@ Root flags: `--version` prints the installed version; `--update` is an alias for
 ```bash
 grimoire list                  # all categories, in kill-chain order
 grimoire list -c web           # one category (case-insensitive)
+grimoire list -t sqli          # one tag (recon, active-directory, tunneling, ...)
+grimoire list --installed      # only what is installed here (or --missing)
 ```
 
 One table per category with columns *Tool / Installed / Description*. Interactive frameworks are marked `(interactive)`. Installed status uses `shutil.which` only. **`list` never executes a binary.** An unknown category exits 1 and prints the known ones; a known but empty category prints a message and exits 0.
@@ -234,6 +237,19 @@ How a run behaves:
 - **One confirmation** shows every exact command and asks once (`-y` skips it). Steps then run without a second prompt.
 - **Variables** are substituted *after* the template is split into arguments, so a value can never add, split or inject arguments, whatever it contains. `{out}` is reserved: it is the playbook's output directory.
 - **Output** of each step is saved under `runs/<engagement>/<timestamp>-playbook-<name>/NN-<tool>/`, with a `playbook.json` summary. A failing step stops the run with its exit code and marks the rest `skipped`, unless it is `continue_on_error`.
+
+### wordlists
+
+```bash
+grimoire wordlists                   # wordlists that exist on this host
+grimoire wordlists --all             # include missing ones, with where they would be
+grimoire wordlists -k passwords      # one kind: web-content, subdomains, passwords, usernames
+grimoire wordlists --path rockyou    # print just the path (exit 1 if none), e.g. for $(...)
+```
+
+A small registry of well-known wordlists (dirb, DirBuster, SecLists, rockyou, Metasploit's user list) and where they usually live on Kali/Debian. A `.gz` copy (rockyou on a fresh Kali) is reported with the `gunzip` command. Add your own directory with `GRIMOIRE_WORDLISTS` (path-separated); a file there with the same name as a registry entry takes part in the lookup. **Read-only**: nothing is downloaded and nothing is opened beyond a file check.
+
+Playbook variables can use `@wordlist:<name or kind>` as a value or default (the bundled `web-recon` uses `@wordlist:web-content`). grimoire resolves it to the first existing file; if none exists a real run stops and tells you to pass `-v var=/path`, and a `--dry-run` shows the path it would have used.
 
 ### detect
 
@@ -422,6 +438,7 @@ There is one *active* scope per state directory; switch between saved engagement
 | `GRIMOIRE_HOME` | State directory (see above) |
 | `GRIMOIRE_CATALOG` | Catalog directory to use instead of the bundled one |
 | `GRIMOIRE_PLAYBOOKS` | Playbook directory to use instead of the bundled one |
+| `GRIMOIRE_WORDLISTS` | Extra directories (path-separated) searched for wordlists |
 | `GRIMOIRE_RUNS` | Where saved run output goes (default: `runs/` in the state directory) |
 
 ## Passing flags through to tools
@@ -461,6 +478,8 @@ tools:
     cheatsheet_url: https://nmap.org/book/man.html   # optional
     interactive: false               # true for frameworks/REPLs/servers
     requires_auth_scope: true        # prompts for engagement scope on first use
+    tags: [recon, port-scan]         # what it is for
+    alternatives: [masscan, rustscan] # comparable tools in the catalog
     source: curated                  # "generated" for ingest output (set automatically)
 ```
 
@@ -476,6 +495,8 @@ tools:
 | `cheatsheet_url` | no | none | |
 | `interactive` | no | `false` | `run` refuses these |
 | `requires_auth_scope` | no | `false` | Triggers the scope prompt |
+| `tags` | no | `[]` | What the tool is for (`recon`, `sqli`, `tunneling`, ...). Lowercase words joined by hyphens; used by `list -t`, `search`, `info` and `export` |
+| `alternatives` | no | `[]` | Names of comparable catalog tools, shown by `info`. Must exist; the curated tests also require the link to be mutual |
 | `source` | no | `curated` | |
 
 Guidelines for curated examples: use documentation addresses (`192.0.2.0/24`, `example.com`) as targets, and keep examples to standard, well-documented usage of the tool.
@@ -595,6 +616,7 @@ grimoire/
 │   ├── playbooks.py          # playbook models, loading, validation, rendering
 │   ├── doctor.py             # catalog lint and link checks
 │   ├── export.py             # Markdown/JSON catalog rendering
+│   ├── wordlists.py          # wordlist registry and lookup
 │   ├── updater.py            # `grimoire update`: dirty-tree guard, fetch, ff-only pull
 │   └── cli.py                # Typer app: list/search/info/run/scope/install/playbook/doctor/export/shell/update
 └── tests/                    # pytest suite (no real tools or apt involved)

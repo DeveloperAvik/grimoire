@@ -97,3 +97,21 @@ def test_no_duplicate_binaries_unless_intentional(curated):
         prior = seen.setdefault(t.binary, t.name)
         if prior != t.name:
             assert (prior, t.name) in allowed, f"{prior} and {t.name} share binary {t.binary}"
+
+
+def test_every_tool_is_tagged_and_tags_are_consistent(curated):
+    assert [t.name for t in curated.values() if not t.tags] == []
+    used = sorted({tag for t in curated.values() for tag in t.tags})
+    # near-identical tags are almost always a typo or a split vocabulary
+    from rapidfuzz import fuzz
+
+    twins = [(x, y) for i, x in enumerate(used) for y in used[i + 1:] if fuzz.ratio(x, y) >= 88]
+    assert twins == []
+
+
+def test_alternatives_exist_and_are_mutual(curated):
+    for t in curated.values():
+        for alt in t.alternatives:
+            assert alt in curated, f"{t.name}: unknown alternative {alt}"
+            assert alt != t.name
+            assert t.name in curated[alt].alternatives, f"{t.name} -> {alt} is not mutual"
