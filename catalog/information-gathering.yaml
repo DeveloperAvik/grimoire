@@ -193,7 +193,7 @@ tools:
       -o: Output file
     examples:
       - {cmd: "subfinder -d example.com -silent", desc: "List subdomains"}
-    cheatsheet_url: https://docs.projectdiscovery.io/tools/subfinder/usage
+    cheatsheet_url: https://github.com/projectdiscovery/subfinder
     requires_auth_scope: true
 
   - name: smbclient

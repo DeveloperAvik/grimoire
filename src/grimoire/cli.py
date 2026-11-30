@@ -16,7 +16,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, engagement, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, updater
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -392,6 +392,33 @@ def detect() -> None:
     console.print(f"[bold]{found}/{len(tools)} installed[/]")
 
 
+@app.command()
+def doctor(
+    urls: bool = typer.Option(False, "--urls", help="Also check that each cheatsheet URL is reachable (makes network requests)."),
+    missing: bool = typer.Option(False, "--missing", help="List missing tools with their install commands."),
+) -> None:
+    """Check catalog health: lint entries, count missing tools, optionally verify URLs. Never runs a tool."""
+    tools = _load()
+    issues = doctor_checks.lint(tools)
+    if urls:
+        issues += doctor_checks.check_urls(tools.values())
+    absent = sorted((t for t in tools.values() if not _installed(t)), key=lambda t: t.name)
+    if issues:
+        table = Table()
+        table.add_column("Tool", style="bold cyan", no_wrap=True)
+        table.add_column("Problem")
+        for i in issues:
+            table.add_row(escape(i.tool), escape(i.problem))
+        console.print(table)
+    console.print(f"[bold]{len(tools)} tools, {len(tools) - len(absent)} installed, {len(absent)} missing, {len(issues)} catalog issue(s)[/]")
+    if missing:
+        for t in absent:
+            console.print(f"  {escape(t.name):<16} {escape(t.install) if t.install else '[dim]no install command[/]'}")
+    if not urls:
+        console.print("[dim]Add --urls to verify cheatsheet links.[/]")
+    raise typer.Exit(1 if issues else 0)
+
+
 # --------------------------------------------------------------------------
 # interactive shell
 # --------------------------------------------------------------------------
@@ -402,6 +429,7 @@ SHELL_HELP = """[bold]Commands[/]
   info TOOL            curated usage + system docs (a bare tool name works too)
   run TOOL [ARGS]      show command, confirm, execute (use --dry-run to preview)
   detect               installed tools and versions
+  doctor [--urls] [--missing]  catalog health check
   update [--check]     fast-forward this git checkout from origin
   history              last 20 commands from this machine's shell history
   help | clear | exit  shell meta commands  (Ctrl-L also clears the screen)"""
