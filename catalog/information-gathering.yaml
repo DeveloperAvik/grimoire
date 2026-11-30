@@ -1,6 +1,7 @@
 tools:
   - name: whois
     category: information-gathering
+    tags: [recon, osint, dns]
     binary: whois
     install: sudo apt install whois
     description: Query registration data for a domain or IP block.
@@ -12,6 +13,8 @@ tools:
 
   - name: dnsrecon
     category: information-gathering
+    tags: [recon, dns]
+    alternatives: [dnsenum, fierce]
     binary: dnsrecon
     install: sudo apt install dnsrecon
     description: DNS enumeration - record lookups, zone transfer checks, brute force.
@@ -25,6 +28,7 @@ tools:
 
   - name: theharvester
     category: information-gathering
+    tags: [recon, osint]
     binary: theHarvester
     install: sudo apt install theharvester
     description: Gather emails, subdomains and hostnames from public sources (OSINT).
@@ -38,6 +42,8 @@ tools:
 
   - name: nmap
     category: information-gathering
+    tags: [recon, port-scan]
+    alternatives: [masscan, rustscan, naabu]
     binary: nmap
     install: sudo apt install nmap
     description: Network discovery and port/service scanner.
@@ -56,6 +62,8 @@ tools:
 
   - name: amass
     category: information-gathering
+    tags: [recon, subdomains, dns]
+    alternatives: [subfinder, sublist3r]
     binary: amass
     install: sudo apt install amass
     description: Attack-surface mapping and subdomain enumeration.
@@ -71,6 +79,8 @@ tools:
 
   - name: dnsenum
     category: information-gathering
+    tags: [recon, dns]
+    alternatives: [fierce, dnsrecon]
     binary: dnsenum
     install: sudo apt install dnsenum
     description: DNS enumeration of records, zone transfers and subdomain brute force.
@@ -84,6 +94,8 @@ tools:
 
   - name: fierce
     category: information-gathering
+    tags: [recon, dns]
+    alternatives: [dnsenum, dnsrecon]
     binary: fierce
     install: sudo apt install fierce
     description: DNS reconnaissance for locating non-contiguous IP space.
@@ -96,6 +108,8 @@ tools:
 
   - name: sublist3r
     category: information-gathering
+    tags: [recon, subdomains, osint]
+    alternatives: [amass, subfinder]
     binary: sublist3r
     install: sudo apt install sublist3r
     description: Passive subdomain enumeration using search engines and public sources.
@@ -108,6 +122,8 @@ tools:
 
   - name: masscan
     category: information-gathering
+    tags: [recon, port-scan]
+    alternatives: [nmap, rustscan, naabu]
     binary: masscan
     install: sudo apt install masscan
     description: Very fast asynchronous TCP port scanner.
@@ -123,6 +139,7 @@ tools:
 
   - name: recon-ng
     category: information-gathering
+    tags: [recon, osint]
     binary: recon-ng
     install: sudo apt install recon-ng
     description: Modular web reconnaissance framework with a Metasploit-like shell.
@@ -136,6 +153,8 @@ tools:
 
   - name: whatweb
     category: information-gathering
+    tags: [recon, web, fingerprinting]
+    alternatives: [httpx]
     binary: whatweb
     install: sudo apt install whatweb
     description: Web technology fingerprinting (CMS, frameworks, servers, plugins).
@@ -149,6 +168,8 @@ tools:
 
   - name: enum4linux
     category: information-gathering
+    tags: [recon, smb, windows]
+    alternatives: [smbclient, netexec]
     binary: enum4linux
     install: sudo apt install enum4linux
     description: SMB/Windows enumeration of users, shares, groups and policies.
@@ -164,6 +185,7 @@ tools:
 
   - name: nmap-nse
     category: information-gathering
+    tags: [recon, port-scan, vuln-scan]
     binary: nmap
     install: sudo apt install nmap
     description: Nmap Scripting Engine reference for common script categories and usage.
@@ -182,6 +204,8 @@ tools:
 
   - name: subfinder
     category: information-gathering
+    tags: [recon, subdomains, osint]
+    alternatives: [amass, sublist3r]
     binary: subfinder
     install: sudo apt install subfinder
     description: Passive subdomain discovery from public sources.
@@ -198,6 +222,8 @@ tools:
 
   - name: smbclient
     category: information-gathering
+    tags: [recon, smb, windows]
+    alternatives: [enum4linux, netexec]
     binary: smbclient
     install: sudo apt install smbclient
     description: FTP-like client for SMB/CIFS shares.
@@ -213,6 +239,7 @@ tools:
 
   - name: ldapsearch
     category: information-gathering
+    tags: [recon, ldap, active-directory]
     binary: ldapsearch
     install: sudo apt install ldap-utils
     description: Query LDAP directories such as Active Directory.
@@ -229,6 +256,8 @@ tools:
 
   - name: rustscan
     category: information-gathering
+    tags: [recon, port-scan]
+    alternatives: [nmap, masscan, naabu]
     binary: rustscan
     install: sudo apt install rustscan
     description: Very fast port scanner that hands open ports to nmap.
@@ -245,6 +274,8 @@ tools:
 
   - name: gau
     category: information-gathering
+    tags: [recon, web, osint]
+    alternatives: [waybackurls]
     binary: gau
     install: sudo apt install getallurls
     description: Fetch known URLs for a domain from web archives and threat-intel sources.
@@ -258,6 +289,8 @@ tools:
 
   - name: waybackurls
     category: information-gathering
+    tags: [recon, web, osint]
+    alternatives: [gau]
     binary: waybackurls
     install: sudo apt install waybackurls
     description: Fetch URLs the Wayback Machine knows for a domain.
@@ -270,6 +303,8 @@ tools:
 
   - name: naabu
     category: information-gathering
+    tags: [recon, port-scan]
+    alternatives: [nmap, masscan, rustscan]
     binary: naabu
     install: sudo apt install naabu
     description: Fast SYN/CONNECT port scanner.
@@ -285,6 +320,7 @@ tools:
 
   - name: dnsx
     category: information-gathering
+    tags: [recon, dns, subdomains]
     binary: dnsx
     install: sudo apt install dnsx
     description: Fast DNS toolkit for bulk resolution and record queries.

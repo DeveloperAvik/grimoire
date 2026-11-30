@@ -1,6 +1,8 @@
 tools:
   - name: aircrack-ng
     category: wireless
+    tags: [wireless]
+    alternatives: [wifite]
     binary: aircrack-ng
     install: sudo apt install aircrack-ng
     description: WiFi security suite; cracks WEP and WPA/WPA2-PSK from captures.
@@ -14,6 +16,7 @@ tools:
 
   - name: kismet
     category: wireless
+    tags: [wireless, sniffing]
     binary: kismet
     install: sudo apt install kismet
     description: Wireless network and device detector, sniffer and IDS.
@@ -27,6 +30,8 @@ tools:
 
   - name: wifite
     category: wireless
+    tags: [wireless]
+    alternatives: [aircrack-ng]
     binary: wifite
     install: sudo apt install wifite
     description: Automated wireless auditing for WEP/WPA/WPS.

@@ -1,6 +1,7 @@
 tools:
   - name: sliver
     category: c2
+    tags: [c2, framework]
     binary: sliver-server
     install: sudo apt install sliver
     description: Command-and-control framework for adversary emulation.

@@ -1,6 +1,7 @@
 tools:
   - name: cherrytree
     category: reporting
+    tags: [reporting, notes]
     binary: cherrytree
     install: sudo apt install cherrytree
     description: Hierarchical note-taking app, commonly used to keep engagement notes and findings.
@@ -10,6 +11,7 @@ tools:
 
   - name: eyewitness
     category: reporting
+    tags: [reporting, web, screenshots]
     binary: eyewitness
     install: sudo apt install eyewitness
     description: Capture screenshots of web services for evidence and reporting.

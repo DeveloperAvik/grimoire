@@ -69,7 +69,21 @@ class Tool(BaseModel):
     cheatsheet_url: str | None = None
     interactive: bool = False
     requires_auth_scope: bool = False
+    tags: list[str] = Field(default_factory=list)  # what the tool is for; see suggest.VOCAB
+    alternatives: list[str] = Field(default_factory=list)  # names of comparable catalog tools
     source: str = "curated"  # "generated" for entries produced by scripts/ingest_kali.py
+
+    @field_validator("tags")
+    @classmethod
+    def _valid_tags(cls, value: list[str]) -> list[str]:
+        out = []
+        for tag in value:
+            tag = tag.strip().lower()
+            if not CATEGORY_RE.match(tag):
+                raise ValueError(f"invalid tag {tag!r}: use lowercase words joined by hyphens")
+            if tag not in out:
+                out.append(tag)
+        return out
 
     @field_validator("category")
     @classmethod

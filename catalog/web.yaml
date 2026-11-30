@@ -1,6 +1,8 @@
 tools:
   - name: nikto
     category: web
+    tags: [web, vuln-scan]
+    alternatives: [nuclei, skipfish]
     binary: nikto
     install: sudo apt install nikto
     description: Web server scanner for outdated software and common misconfigurations.
@@ -14,6 +16,8 @@ tools:
 
   - name: gobuster
     category: web
+    tags: [web, content-discovery, dns]
+    alternatives: [ffuf, feroxbuster, dirb, wfuzz]
     binary: gobuster
     install: sudo apt install gobuster
     description: Directory, DNS and vhost discovery by wordlist.
@@ -28,6 +32,8 @@ tools:
 
   - name: ffuf
     category: web
+    tags: [web, content-discovery, fuzzing]
+    alternatives: [gobuster, feroxbuster, dirb, wfuzz]
     binary: ffuf
     install: sudo apt install ffuf
     description: Fast web fuzzer for content and parameter discovery.
@@ -42,6 +48,8 @@ tools:
 
   - name: sqlmap
     category: web
+    tags: [web, sqli, exploitation]
+    alternatives: [ghauri]
     binary: sqlmap
     install: sudo apt install sqlmap
     description: Automatic SQL injection detection and exploitation.
@@ -58,6 +66,8 @@ tools:
 
   - name: wfuzz
     category: web
+    tags: [web, fuzzing, content-discovery]
+    alternatives: [gobuster, ffuf, feroxbuster, dirb]
     binary: wfuzz
     install: sudo apt install wfuzz
     description: Web application fuzzer for parameters, paths and headers.
@@ -72,6 +82,8 @@ tools:
 
   - name: dirb
     category: web
+    tags: [web, content-discovery]
+    alternatives: [gobuster, ffuf, feroxbuster, wfuzz]
     binary: dirb
     install: sudo apt install dirb
     description: Dictionary-based web content scanner.
@@ -85,6 +97,7 @@ tools:
 
   - name: wpscan
     category: web
+    tags: [web, cms, vuln-scan]
     binary: wpscan
     install: sudo apt install wpscan
     description: WordPress vulnerability scanner.
@@ -99,6 +112,8 @@ tools:
 
   - name: nuclei
     category: web
+    tags: [web, vuln-scan]
+    alternatives: [nikto, skipfish]
     binary: nuclei
     install: sudo apt install nuclei
     description: Template-based vulnerability scanner.
@@ -114,6 +129,8 @@ tools:
 
   - name: burpsuite
     category: web
+    tags: [web, proxy]
+    alternatives: [zaproxy]
     binary: burpsuite
     install: sudo apt install burpsuite
     description: Intercepting proxy and web testing platform (GUI).
@@ -124,6 +141,8 @@ tools:
 
   - name: zaproxy
     category: web
+    tags: [web, proxy, vuln-scan]
+    alternatives: [burpsuite]
     binary: zaproxy
     install: sudo apt install zaproxy
     description: OWASP ZAP intercepting proxy and web scanner (GUI).
@@ -134,6 +153,8 @@ tools:
 
   - name: feroxbuster
     category: web
+    tags: [web, content-discovery]
+    alternatives: [gobuster, ffuf, dirb, wfuzz]
     binary: feroxbuster
     install: sudo apt install feroxbuster
     description: Fast recursive content discovery.
@@ -149,6 +170,8 @@ tools:
 
   - name: httpx
     category: web
+    tags: [web, recon, fingerprinting]
+    alternatives: [whatweb]
     binary: httpx-toolkit
     install: sudo apt install httpx-toolkit
     description: HTTP probing toolkit for status, titles, technologies and more (ProjectDiscovery; binary is httpx-toolkit on Kali).
@@ -165,6 +188,7 @@ tools:
 
   - name: arjun
     category: web
+    tags: [web, fuzzing]
     binary: arjun
     install: sudo apt install arjun
     description: HTTP parameter discovery.
@@ -179,6 +203,7 @@ tools:
 
   - name: dalfox
     category: web
+    tags: [web, xss]
     binary: dalfox
     install: sudo apt install dalfox
     description: Parameter analysis and XSS scanner.
@@ -194,6 +219,8 @@ tools:
 
   - name: ghauri
     category: web
+    tags: [web, sqli, exploitation]
+    alternatives: [sqlmap]
     binary: ghauri
     install: sudo apt install ghauri
     description: Automated SQL injection detection and exploitation.
@@ -208,6 +235,8 @@ tools:
 
   - name: skipfish
     category: web
+    tags: [web, vuln-scan]
+    alternatives: [nikto, nuclei]
     binary: skipfish
     install: sudo apt install skipfish
     description: Active web application security reconnaissance scanner.
@@ -221,6 +250,7 @@ tools:
 
   - name: commix
     category: web
+    tags: [web, exploitation]
     binary: commix
     install: sudo apt install commix
     description: Automated OS command injection detection and exploitation.
@@ -236,6 +266,7 @@ tools:
 
   - name: hakrawler
     category: web
+    tags: [web, recon]
     binary: hakrawler
     install: sudo apt install hakrawler
     description: Fast web crawler that discovers endpoints and assets.

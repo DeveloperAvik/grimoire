@@ -1,6 +1,7 @@
 tools:
   - name: binwalk
     category: forensics
+    tags: [firmware, forensics]
     binary: binwalk
     install: sudo apt install binwalk
     description: Firmware and binary analysis; finds and extracts embedded files.
@@ -13,6 +14,7 @@ tools:
 
   - name: volatility3
     category: forensics
+    tags: [memory, forensics]
     binary: vol
     install: sudo apt install volatility3
     description: Memory forensics framework.
@@ -26,6 +28,7 @@ tools:
 
   - name: autopsy
     category: forensics
+    tags: [forensics]
     binary: autopsy
     install: sudo apt install autopsy
     description: Digital forensics platform with a web interface.
@@ -35,6 +38,7 @@ tools:
 
   - name: exiftool
     category: forensics
+    tags: [metadata, forensics]
     binary: exiftool
     install: sudo apt install libimage-exiftool-perl
     description: Read and write file metadata.

@@ -1,6 +1,8 @@
 tools:
   - name: wireshark
     category: sniffing-spoofing
+    tags: [sniffing, packet-capture]
+    alternatives: [tshark, tcpdump]
     binary: wireshark
     install: sudo apt install wireshark
     description: Graphical network protocol analyzer.
@@ -14,6 +16,8 @@ tools:
 
   - name: tshark
     category: sniffing-spoofing
+    tags: [sniffing, packet-capture]
+    alternatives: [wireshark, tcpdump]
     binary: tshark
     install: sudo apt install tshark
     description: Command-line network protocol analyzer.
@@ -28,6 +32,8 @@ tools:
 
   - name: tcpdump
     category: sniffing-spoofing
+    tags: [sniffing, packet-capture]
+    alternatives: [wireshark, tshark]
     binary: tcpdump
     install: sudo apt install tcpdump
     description: Command-line packet capture.
@@ -42,6 +48,7 @@ tools:
 
   - name: bettercap
     category: sniffing-spoofing
+    tags: [sniffing, mitm]
     binary: bettercap
     install: sudo apt install bettercap
     description: Network attack and monitoring framework (MITM, ARP/DNS spoofing).
@@ -56,6 +63,7 @@ tools:
 
   - name: responder
     category: sniffing-spoofing
+    tags: [mitm, active-directory, windows]
     binary: responder
     install: sudo apt install responder
     description: LLMNR/NBT-NS/mDNS poisoner and rogue authentication server.

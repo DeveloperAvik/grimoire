@@ -1,6 +1,7 @@
 tools:
   - name: mimikatz
     category: windows-resources
+    tags: [windows, credentials]
     binary: mimikatz
     install: sudo apt install mimikatz
     description: Windows credential extraction tool (Windows binaries shipped in Kali).

@@ -1,6 +1,8 @@
 tools:
   - name: ghidra
     category: reverse-engineering
+    tags: [reverse-engineering, disassembly]
+    alternatives: [radare2]
     binary: ghidra
     install: sudo apt install ghidra
     description: NSA software reverse engineering suite with decompiler (GUI).
@@ -10,6 +12,8 @@ tools:
 
   - name: radare2
     category: reverse-engineering
+    tags: [reverse-engineering, disassembly]
+    alternatives: [ghidra]
     binary: r2
     install: sudo apt install radare2
     description: Reverse engineering framework and disassembler.
@@ -23,6 +27,7 @@ tools:
 
   - name: frida
     category: reverse-engineering
+    tags: [reverse-engineering, mobile, instrumentation]
     binary: frida
     install: pipx install frida-tools
     description: Dynamic instrumentation toolkit for hooking running processes.
