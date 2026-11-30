@@ -16,7 +16,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, doctor as doctor_checks, engagement, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, updater
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -419,6 +419,34 @@ def doctor(
     raise typer.Exit(1 if issues else 0)
 
 
+@app.command()
+def export(
+    fmt: str = typer.Option("md", "--format", "-f", help="Output format: md or json."),
+    category: Optional[str] = typer.Option(None, "--category", "-c", help="Only this category."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write to a file instead of stdout."),
+) -> None:
+    """Export the catalog as a Markdown cheatsheet or JSON. Read-only; never runs a tool."""
+    fmt = fmt.strip().lower()
+    if fmt not in export_mod.FORMATS:
+        console.print(f"[red]Unknown format {escape(fmt)!r}.[/] Use one of: {', '.join(export_mod.FORMATS)}")
+        raise typer.Exit(1)
+    tools = _load()
+    if category and not catalog.by_phase(tools, category):
+        known = ", ".join(sorted({t.category for t in tools.values()}))
+        console.print(f"[red]No tools in category {escape(category)!r}.[/] Known: {escape(known)}")
+        raise typer.Exit(1)
+    text = export_mod.render(tools, fmt, category)
+    if output:
+        try:
+            output.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            console.print(f"[red]Cannot write {escape(str(output))}:[/] {escape(str(exc))}")
+            raise typer.Exit(1)
+        console.print(f"Wrote {escape(str(output))}")
+    else:
+        print(text, end="")
+
+
 # --------------------------------------------------------------------------
 # interactive shell
 # --------------------------------------------------------------------------
@@ -430,6 +458,7 @@ SHELL_HELP = """[bold]Commands[/]
   run TOOL [ARGS]      show command, confirm, execute (use --dry-run to preview)
   detect               installed tools and versions
   doctor [--urls] [--missing]  catalog health check
+  export [-f md|json] [-c CATEGORY] [-o FILE]  dump the catalog
   update [--check]     fast-forward this git checkout from origin
   history              last 20 commands from this machine's shell history
   help | clear | exit  shell meta commands  (Ctrl-L also clears the screen)"""

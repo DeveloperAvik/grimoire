@@ -89,6 +89,7 @@ The first time you use `run` you will be shown a legal notice and asked to type 
 | [`run`](#run) | Show the exact command, confirm, execute, log |
 | [`detect`](#detect) | Installed/missing report with versions |
 | [`doctor`](#doctor) | Catalog health check; optional missing-tool and link report |
+| [`export`](#export) | Dump the catalog as a Markdown cheatsheet or JSON |
 | [`shell`](#shell) | Interactive REPL |
 | [`update`](#updating) | Fast-forward a git-checkout install from origin |
 
@@ -166,6 +167,16 @@ grimoire doctor --urls       # also check every cheatsheet URL (network)
 
 Offline by default and **never executes a cataloged binary**. It lints every entry (empty description, unknown category, missing install command or examples, an example that does not use the tool's binary, an example aimed at a non-documentation IP, a non-https cheatsheet, an unintended shared binary) and prints a one-line summary. `--urls` sends a `HEAD` (falling back to `GET`) request to each distinct cheatsheet URL and reports dead or erroring links. Exits 1 if anything is reported, so it works in CI.
 
+### export
+
+```
+grimoire export                          # Markdown to stdout
+grimoire export -f json -o catalog.json  # JSON to a file
+grimoire export -c web -o web.md         # one category
+```
+
+Renders the catalog (curated and generated tiers) in kill-chain order. Markdown has one section per tool with binary, install command, reference link, a flag table and examples; JSON is a list of the raw entries. Read-only: it never runs a tool. An unknown format or category exits 1.
+
 ### shell
 
 ```bash
@@ -182,7 +193,7 @@ grimoire[ACME-42] ❯ info nm<TAB>
  scope: ACME-42 → 192.0.2.0/24  │  719 tools  │  143 installed
 ```
 
-An interactive loop (prompt_toolkit) that runs the same commands: `list`, `search`, `info`, `run`, `detect`, `doctor`, `update`, plus the meta commands below.
+An interactive loop (prompt_toolkit) that runs the same commands: `list`, `search`, `info`, `run`, `detect`, `doctor`, `export`, `update`, plus the meta commands below.
 
 | Feature | Behavior |
 |---|---|
