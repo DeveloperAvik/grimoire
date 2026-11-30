@@ -19,7 +19,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, scoping, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, installer, scoping, updater
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -631,7 +631,90 @@ def runs(
 
 
 @app.command()
+def install(
+    names: list[str] = typer.Argument(None, help="Tools to install."),
+    missing: bool = typer.Option(False, "--missing", help="Install every cataloged tool that is not installed."),
+    category: Optional[str] = typer.Option(None, "--category", "-c", help="With --missing, only this category."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would run; change nothing."),
+    assume_yes: bool = typer.Option(False, "--yes", "-y", help="Skip the per-tool confirmation."),
+) -> None:
+    """Install tools using the catalog's install command (apt, pip, pipx, go, cargo, gem, npm only)."""
+    tools = _load()
+    if missing:
+        pool = catalog.by_phase(tools, category)
+        if category and not pool:
+            console.print(f"[red]No tools in category {escape(category)!r}.[/]")
+            raise typer.Exit(1)
+        chosen = [t for members in pool.values() for t in members if not _installed(t)]
+    elif names:
+        chosen = []
+        for n in names:
+            t = tools.get(n.lower())
+            if t is None:
+                console.print(f"[red]Unknown tool[/] {escape(repr(n))}. Try `grimoire search`.")
+                raise typer.Exit(1)
+            chosen.append(t)
+    else:
+        console.print("Give tool names, or use --missing (optionally with -c CATEGORY).")
+        raise typer.Exit(1)
+    if not chosen:
+        console.print("[green]Nothing to install.[/]")
+        return
+
+    failures = 0
+    for t in chosen:
+        if _installed(t):
+            console.print(f"[dim]{escape(t.name)}: already installed[/]")
+            continue
+        plan = installer.plan(t.install)
+        if not plan.runnable:
+            console.print(f"[yellow]{escape(t.name)}: manual install[/] ({plan.manual}). {escape(t.install)}")
+            _audit(t, None, dry_run, "install_manual", None)
+            continue
+        if "apt" in plan.managers or "apt-get" in plan.managers:
+            if shutil.which("apt") is None and shutil.which("apt-get") is None:
+                console.print(f"[yellow]{escape(t.name)}: apt is not available on this system.[/] {escape(t.install)}")
+                _audit(t, plan.steps[0], dry_run, "install_unavailable", None)
+                continue
+        for step in plan.steps:
+            console.print(f"[bold]{escape(t.name)}:[/] [green]{escape(shlex.join(step))}[/]")
+        if dry_run:
+            console.print("\\[dry-run] not executed")
+            _audit(t, plan.steps[0], True, "install_dry_run", None)
+            continue
+        if not assume_yes and not _confirm(f"Install {t.name}?"):
+            console.print("Skipped.")
+            _audit(t, plan.steps[0], False, "install_aborted", None)
+            continue
+        rc = 0
+        for step in plan.steps:
+            try:
+                rc = subprocess.run(step).returncode
+            except OSError as exc:
+                console.print(f"[red]Failed to execute:[/] {escape(str(exc))}")
+                _audit(t, step, False, "install_launch_failed", 127)
+                rc = 127
+                break
+            _audit(t, step, False, "install_executed" if rc == 0 else "install_failed", rc)
+            if rc != 0:
+                break
+        if rc != 0:
+            failures += 1
+            console.print(f"[red]{escape(t.name)}: install failed (exit {rc}).[/]")
+        elif not _installed(t):
+            failures += 1
+            console.print(
+                f"[yellow]{escape(t.name)}: the command succeeded but `{escape(t.binary)}` is not on PATH.[/] "
+                "The catalog's binary name may be wrong, or your PATH needs a refresh."
+            )
+        else:
+            console.print(f"[green]{escape(t.name)}: installed.[/]")
+    raise typer.Exit(1 if failures else 0)
+
+
+@app.command()
 def update(
+
     check: bool = typer.Option(False, "--check", help="Only report whether an update is available; do not pull."),
 ) -> None:
     """Update a git-checkout install by fast-forwarding; refuses on a dirty tree."""
@@ -724,6 +807,7 @@ SHELL_HELP = """[bold]Commands[/]
   scope show|set|list|use|clear|check   engagement scope, exclusions, expiry
   runs                 saved run output for this engagement
   detect               installed tools and versions
+  install TOOL...|--missing [-c CAT]   install via the catalog (apt/pip/pipx/go/cargo/gem/npm)
   doctor [--urls] [--missing]  catalog health check
   export [-f md|json] [-c CATEGORY] [-o FILE]  dump the catalog
   update [--check]     fast-forward this git checkout from origin

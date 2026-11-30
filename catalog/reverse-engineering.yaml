@@ -24,7 +24,7 @@ tools:
   - name: frida
     category: reverse-engineering
     binary: frida
-    install: pip install frida-tools
+    install: pipx install frida-tools
     description: Dynamic instrumentation toolkit for hooking running processes.
     common_flags:
       -U: Connect to a USB device
