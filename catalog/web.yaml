@@ -205,3 +205,45 @@ tools:
     examples:
       - {cmd: "ghauri -u 'http://example.com/page.php?id=1' --batch", desc: "Test a parameter for SQL injection"}
     requires_auth_scope: true
+
+  - name: skipfish
+    category: web
+    binary: skipfish
+    install: sudo apt install skipfish
+    description: Active web application security reconnaissance scanner.
+    common_flags:
+      -o: Output directory
+      -W: Wordlist for brute force
+      -S: Read-only dictionary
+    examples:
+      - {cmd: "skipfish -o out http://example.com", desc: "Scan a site and write an HTML report"}
+    requires_auth_scope: true
+
+  - name: commix
+    category: web
+    binary: commix
+    install: sudo apt install commix
+    description: Automated OS command injection detection and exploitation.
+    common_flags:
+      -u: Target URL
+      --data: POST data
+      --batch: Never ask for input
+      --level: Test level 1-3
+    examples:
+      - {cmd: "commix -u 'http://example.com/page.php?ip=1' --batch", desc: "Test a parameter for command injection"}
+    cheatsheet_url: https://github.com/commixproject/commix/wiki
+    requires_auth_scope: true
+
+  - name: hakrawler
+    category: web
+    binary: hakrawler
+    install: sudo apt install hakrawler
+    description: Fast web crawler that discovers endpoints and assets.
+    common_flags:
+      -d: Crawl depth
+      -subs: Include subdomains
+      -u: Show unique URLs only
+    examples:
+      - {cmd: "echo http://example.com | hakrawler -d 2", desc: "Crawl two levels deep"}
+    cheatsheet_url: https://github.com/hakluke/hakrawler
+    requires_auth_scope: true

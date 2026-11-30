@@ -21,6 +21,16 @@ _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 SHARED_BINARIES = {("nmap", "nmap-nse")}
 
 
+def example_uses_binary(cmd: str, binary: str) -> bool:
+    """True if any stage of a (possibly piped) example command runs `binary`."""
+    for stage in cmd.split("|"):
+        words = re.sub(r"^\s*sudo\s+", "", stage).split()
+        first = words[0].rsplit("/", 1)[-1] if words else ""
+        if first and (first.startswith(binary) or binary.startswith(first)):
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class Issue:
     tool: str
@@ -53,9 +63,7 @@ def lint(tools: dict[str, Tool]) -> list[Issue]:
         if not t.examples:
             bad("no examples")
         for e in t.examples:
-            words = re.sub(r"^sudo\s+", "", e.cmd).split()
-            first = words[0].rsplit("/", 1)[-1] if words else ""
-            if not (first.startswith(t.binary) or t.binary.startswith(first)):
+            if not example_uses_binary(e.cmd, t.binary):
                 bad(f"example does not use {t.binary}: {e.cmd}")
             for raw in _IPV4.findall(e.cmd):
                 try:

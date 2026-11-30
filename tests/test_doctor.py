@@ -92,3 +92,9 @@ def test_doctor_urls_flag_runs_url_check(isolated, monkeypatch):
     monkeypatch.setattr(cli.doctor_checks, "check_urls", lambda tools: [doctor.Issue("nmap", "dead link")])
     result = runner.invoke(cli.app, ["doctor", "--urls"])
     assert result.exit_code == 1 and "dead link" in result.output
+
+
+def test_piped_example_counts_if_any_stage_uses_the_binary():
+    assert doctor.example_uses_binary("echo example.com | gau", "gau")
+    assert doctor.example_uses_binary("sudo /opt/x/tool --a", "tool")
+    assert not doctor.example_uses_binary("echo a | grep b", "gau")

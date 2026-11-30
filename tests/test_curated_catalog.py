@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from grimoire.catalog import load_catalog
+from grimoire.doctor import example_uses_binary
 from grimoire.models import KNOWN_CATEGORY_ORDER
 
 CATALOG = Path(__file__).resolve().parents[1] / "catalog"
@@ -16,8 +17,8 @@ CATALOG = Path(__file__).resolve().parents[1] / "catalog"
 # requires_auth_scope. Adding a tool forces an explicit decision here.
 NO_SCOPE_NEEDED = {
     "autopsy", "binwalk", "cherrytree", "crunch", "exiftool", "frida", "ghidra",
-    "hashcat", "john", "lynis", "radare2", "searchsploit", "steghide", "sublist3r",
-    "theharvester", "tshark", "volatility3", "whois", "wireshark",
+    "gau", "hashcat", "john", "lynis", "radare2", "searchsploit", "steghide", "sublist3r",
+    "theharvester", "tshark", "volatility3", "waybackurls", "whois", "wireshark",
 }
 
 DOC_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "127.0.0.0/8")]
@@ -30,7 +31,7 @@ def curated():
 
 
 def test_catalog_not_empty(curated):
-    assert len(curated) >= 70
+    assert len(curated) >= 80
 
 
 def test_categories_are_known(curated):
@@ -53,8 +54,7 @@ def test_every_tool_has_an_example(curated):
 def test_example_commands_use_the_tools_binary(curated):
     for t in curated.values():
         for e in t.examples:
-            first = re.sub(r"^sudo\s+", "", e.cmd).split()[0].rsplit("/", 1)[-1]
-            assert first.startswith(t.binary) or t.binary.startswith(first), f"{t.name}: {e.cmd}"
+            assert example_uses_binary(e.cmd, t.binary), f"{t.name}: {e.cmd}"
             assert e.desc.strip(), t.name
 
 

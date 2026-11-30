@@ -242,3 +242,58 @@ tools:
       - {cmd: "rustscan -a 192.0.2.10 -- -sV", desc: "Find open ports, then service-scan them with nmap"}
     cheatsheet_url: https://github.com/RustScan/RustScan/wiki
     requires_auth_scope: true
+
+  - name: gau
+    category: information-gathering
+    binary: gau
+    install: sudo apt install getallurls
+    description: Fetch known URLs for a domain from web archives and threat-intel sources.
+    common_flags:
+      --subs: Include subdomains
+      --o: Output file
+      --blacklist: Extensions to skip
+    examples:
+      - {cmd: "gau --subs example.com", desc: "List archived URLs including subdomains"}
+    cheatsheet_url: https://github.com/lc/gau
+
+  - name: waybackurls
+    category: information-gathering
+    binary: waybackurls
+    install: sudo apt install waybackurls
+    description: Fetch URLs the Wayback Machine knows for a domain.
+    common_flags:
+      -no-subs: Do not include subdomains
+      -dates: Show first and last seen dates
+    examples:
+      - {cmd: "echo example.com | waybackurls", desc: "List archived URLs"}
+    cheatsheet_url: https://github.com/tomnomnom/waybackurls
+
+  - name: naabu
+    category: information-gathering
+    binary: naabu
+    install: sudo apt install naabu
+    description: Fast SYN/CONNECT port scanner.
+    common_flags:
+      -host: Target host(s)
+      -p: Ports
+      -top-ports: Scan the top N ports
+      -rate: Packets per second
+    examples:
+      - {cmd: "naabu -host 192.0.2.10 -top-ports 100", desc: "Scan the top 100 ports"}
+    cheatsheet_url: https://github.com/projectdiscovery/naabu
+    requires_auth_scope: true
+
+  - name: dnsx
+    category: information-gathering
+    binary: dnsx
+    install: sudo apt install dnsx
+    description: Fast DNS toolkit for bulk resolution and record queries.
+    common_flags:
+      -l: File of hosts
+      -a: Query A records
+      -resp: Show responses
+      -silent: Print only results
+    examples:
+      - {cmd: "dnsx -l subdomains.txt -a -resp", desc: "Resolve a list of subdomains"}
+    cheatsheet_url: https://github.com/projectdiscovery/dnsx
+    requires_auth_scope: true
