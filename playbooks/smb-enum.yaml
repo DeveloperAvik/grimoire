@@ -1,0 +1,17 @@
+name: smb-enum
+description: Enumerate SMB shares, users and host details on one host.
+vars:
+  target:
+    desc: Host address, e.g. 192.0.2.10
+steps:
+  - tool: nmap
+    args: "-p445 --script smb-os-discovery,smb-enum-shares {target} -oN {out}/nmap-smb.txt"
+    desc: SMB scripts
+  - tool: smbclient
+    args: "-L //{target} -N"
+    desc: List shares anonymously
+    continue_on_error: true
+  - tool: enum4linux
+    args: "-a {target}"
+    desc: Full simple enumeration
+    continue_on_error: true

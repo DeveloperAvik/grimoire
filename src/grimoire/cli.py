@@ -19,7 +19,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, installer, scoping, updater
+from . import __version__, catalog, doctor as doctor_checks, engagement, export as export_mod, installer, playbooks, scoping, updater
 from .models import KNOWN_CATEGORY_ORDER, Tool
 
 app = typer.Typer(
@@ -712,8 +712,169 @@ def install(
     raise typer.Exit(1 if failures else 0)
 
 
+playbook_app = typer.Typer(help="Run ordered sequences of tools with variables (recon workflows).", no_args_is_help=True)
+app.add_typer(playbook_app, name="playbook")
+
+
+def _load_playbooks() -> dict[str, playbooks.Playbook]:
+    try:
+        return playbooks.load_playbooks(playbooks.default_playbook_dir(), engagement.base_dir() / "playbooks")
+    except Exception as exc:
+        console.print(f"[red]Failed to load playbooks:[/] {escape(str(exc))}")
+        raise typer.Exit(2)
+
+
+def _find_playbook(name: str) -> playbooks.Playbook:
+    books = _load_playbooks()
+    pb = books.get(name.strip().lower())
+    if pb is None:
+        console.print(f"[red]Unknown playbook[/] {escape(repr(name))}. Known: {escape(', '.join(sorted(books)) or 'none')}")
+        raise typer.Exit(1)
+    return pb
+
+
+@playbook_app.command("list")
+def playbook_list() -> None:
+    """List available playbooks (bundled, plus any in the grimoire config dir's playbooks/)."""
+    books = _load_playbooks()
+    if not books:
+        console.print("[dim]No playbooks found.[/]")
+        return
+    table = Table()
+    for col in ("Playbook", "Steps", "Variables", "Description"):
+        table.add_column(col)
+    for pb in sorted(books.values(), key=lambda b: b.name):
+        table.add_row(pb.name, str(len(pb.steps)), escape(", ".join(pb.vars) or "-"), escape(pb.description))
+    console.print(table)
+
+
+@playbook_app.command("show")
+def playbook_show(name: str = typer.Argument(..., help="Playbook name.")) -> None:
+    """Show a playbook's variables and steps."""
+    pb = _find_playbook(name)
+    console.print(f"[bold]{escape(pb.name)}[/]: {escape(pb.description)}")
+    for key, var in pb.vars.items():
+        default = f" (default: {escape(var.default)})" if var.default is not None else " [yellow](required)[/]"
+        console.print(f"  var [cyan]{escape(key)}[/]{default} {escape(var.desc)}")
+    for i, step in enumerate(pb.steps, 1):
+        flag = " [dim](continues on error)[/]" if step.continue_on_error else ""
+        console.print(f"  {i}. [green]{escape(step.tool)} {escape(step.args)}[/]{flag}")
+        if step.desc:
+            console.print(f"     [dim]{escape(step.desc)}[/]")
+
+
+@playbook_app.command("run")
+def playbook_run(
+    name: str = typer.Argument(..., help="Playbook name."),
+    var: Optional[list[str]] = typer.Option(None, "--var", "-v", help="Variable as name=value (repeatable)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show every command and log it; execute nothing."),
+    assume_yes: bool = typer.Option(False, "--yes", "-y", help="Skip the one-time plan confirmation (never the legal banner)."),
+    ignore_scope: bool = typer.Option(False, "--ignore-scope", help="Allow targets outside scope (logged; never overrides exclusions)."),
+) -> None:
+    """Run every step in order. Output of each step is saved; scope is enforced per step."""
+    pb = _find_playbook(name)
+    tools = _load()
+    problems = playbooks.validate(pb, tools)
+    if problems:
+        for pr in problems:
+            console.print(f"[red]{escape(pb.name)}:[/] {escape(pr)}")
+        raise typer.Exit(1)
+
+    supplied: dict[str, str] = {}
+    for item in var or []:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            console.print(f"[red]--var expects name=value, got[/] {escape(repr(item))}")
+            raise typer.Exit(1)
+        supplied[key.strip()] = value
+    try:
+        values = playbooks.resolve_values(pb, supplied)
+    except KeyError as exc:
+        console.print(f"[red]Unknown variable(s):[/] {escape(str(exc.args[0]))}. Declared: {escape(', '.join(pb.vars) or 'none')}")
+        raise typer.Exit(1)
+    for key in playbooks.missing_required(pb, values):
+        answer = _prompt(f"{key} ({pb.vars[key].desc or 'required'})")
+        if not answer:
+            console.print(f"[red]Missing required variable {escape(key)}.[/]")
+            raise typer.Exit(1)
+        values[key] = answer
+
+    scope = engagement.load_scope()
+    out_dir = engagement.runs_dir(scope) / f"{_stamp()}-playbook-{pb.name}"
+    values["out"] = str(out_dir)
+    try:
+        plan = [(step, tools[step.tool.lower()], playbooks.render_step(step, values)) for step in pb.steps]
+    except (KeyError, ValueError) as exc:
+        console.print(f"[red]Cannot render steps:[/] {escape(str(exc))}")
+        raise typer.Exit(1)
+
+    console.print(f"[bold]Playbook {escape(pb.name)}[/]: {escape(pb.description)}")
+    for i, (step, tool, args) in enumerate(plan, 1):
+        mark = "" if _installed(tool) else " [red](not installed)[/]"
+        console.print(f"  {i}. [green]{escape(shlex.join([tool.binary, *args]))}[/]{mark}")
+
+    absent = [t.name for _, t, _ in plan if not _installed(t)]
+    if absent:
+        console.print(f"[red]Missing tools:[/] {escape(', '.join(dict.fromkeys(absent)))}. Install with `grimoire install <tool>`.")
+        raise typer.Exit(1)
+
+    # refuse before anything runs if a later step would be out of scope
+    if scope and not engagement.scope_expired(scope):
+        for i, (step, tool, args) in enumerate(plan, 1):
+            if not tool.requires_auth_scope:
+                continue
+            bad = [v for v in scoping.evaluate(args, scope) if v.status != "ok"]
+            excluded = any(v.status == "out_of_scope" for v in bad)
+            if bad and (excluded or not ignore_scope):
+                for v in bad:
+                    console.print(f"[red]step {i}: {escape(v.target)}[/] {escape(v.status)}")
+                console.print("[red]Refusing to start: a step targets something outside the engagement scope.[/]")
+                _audit(None, ["playbook", pb.name], dry_run, "out_of_scope" if excluded else "target_not_in_scope", 1, name=f"playbook:{pb.name}")
+                raise typer.Exit(1)
+
+    if not dry_run:
+        if not assume_yes and not _confirm(f"Run these {len(plan)} commands in order?"):
+            console.print("Aborted.")
+            _audit(None, ["playbook", pb.name], False, "aborted", None, name=f"playbook:{pb.name}")
+            raise typer.Exit(0)
+        out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        console.print(f"[dim]Saving output under {escape(str(out_dir))}[/]")
+
+    results: list[dict] = []
+    stop_code = 0
+    for i, (step, tool, args) in enumerate(plan, 1):
+        if stop_code:
+            results.append({"step": i, "tool": tool.name, "status": "skipped", "exit_code": None})
+            continue
+        console.print(f"\n[bold]Step {i}/{len(plan)}: {escape(tool.name)}[/] {escape(step.desc)}")
+        try:
+            _run_tool(tool.name, args, dry_run, True, True, out_dir / f"{i:02d}-{engagement.slug(tool.name)}", ignore_scope)
+            code = 0
+        except typer.Exit as exc:
+            code = exc.exit_code or 0
+        status = "ok" if code == 0 else ("failed-continued" if step.continue_on_error else "failed")
+        results.append({"step": i, "tool": tool.name, "status": status, "exit_code": code})
+        if code != 0 and not step.continue_on_error:
+            stop_code = code
+            console.print(f"[red]Step {i} failed (exit {code}); stopping.[/]")
+    if not dry_run:
+        summary = {"playbook": pb.name, "values": {k: v for k, v in values.items() if k != "out"},
+                   "started": engagement.now(), "engagement": scope.get("name") if scope else None, "steps": results}
+        summary_path = out_dir / "playbook.json"
+        summary_path.write_text(json.dumps(summary, indent=2) + "\n")
+        summary_path.chmod(0o600)
+    table = Table()
+    for col in ("Step", "Tool", "Result"):
+        table.add_column(col)
+    for r in results:
+        table.add_row(str(r["step"]), escape(r["tool"]), r["status"] if r["exit_code"] in (None, 0) else f"{r['status']} ({r['exit_code']})")
+    console.print(table)
+    raise typer.Exit(stop_code)
+
+
 @app.command()
 def update(
+
 
     check: bool = typer.Option(False, "--check", help="Only report whether an update is available; do not pull."),
 ) -> None:
@@ -806,6 +967,7 @@ SHELL_HELP = """[bold]Commands[/]
   run TOOL [ARGS]      show command, confirm, execute (--dry-run to preview, --save to keep output)
   scope show|set|list|use|clear|check   engagement scope, exclusions, expiry
   runs                 saved run output for this engagement
+  playbook list|show|run NAME [--var k=v]   multi-step workflows
   detect               installed tools and versions
   install TOOL...|--missing [-c CAT]   install via the catalog (apt/pip/pipx/go/cargo/gem/npm)
   doctor [--urls] [--missing]  catalog health check

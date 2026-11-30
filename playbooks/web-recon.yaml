@@ -1,0 +1,23 @@
+name: web-recon
+description: Fingerprint a web application, then scan it and look for hidden content.
+vars:
+  target:
+    desc: Base URL, e.g. http://example.com
+  wordlist:
+    desc: Wordlist for content discovery
+    default: /usr/share/wordlists/dirb/common.txt
+steps:
+  - tool: whatweb
+    args: "-a 1 {target}"
+    desc: Identify the technology stack
+  - tool: nikto
+    args: "-h {target} -o {out}/nikto.txt"
+    desc: Baseline web server scan
+  - tool: ffuf
+    args: "-u {target}/FUZZ -w {wordlist} -mc 200,301,302,403 -o {out}/ffuf.json"
+    desc: Content discovery
+    continue_on_error: true
+  - tool: nuclei
+    args: "-u {target} -severity medium,high,critical -o {out}/nuclei.txt"
+    desc: Template-based vulnerability scan
+    continue_on_error: true

@@ -86,7 +86,11 @@ The first time you use `run` you will be shown a legal notice and asked to type 
 | [`list`](#list) | Tools grouped by category with installed status |
 | [`search`](#search) | Fuzzy search over names and descriptions |
 | [`info`](#info) | Curated usage, then system docs |
-| [`run`](#run) | Show the exact command, confirm, execute, log |
+| [`run`](#run) | Show the exact command, confirm, execute, log (optionally save output) |
+| [`scope`](#scope) | Engagement scope: in/out-of-scope targets, expiry, named engagements |
+| [`runs`](#runs) | List output saved with `run --save` |
+| [`install`](#install-1) | Install tools using the catalog's install commands |
+| [`playbook`](#playbook) | Multi-step workflows with variables |
 | [`detect`](#detect) | Installed/missing report with versions |
 | [`doctor`](#doctor) | Catalog health check; optional missing-tool and link report |
 | [`export`](#export) | Dump the catalog as a Markdown cheatsheet or JSON |
@@ -134,6 +138,8 @@ Renders, in order:
 grimoire run nmap -sV 192.0.2.10              # shows the command, asks y/N, then executes
 grimoire run nmap -sV 192.0.2.10 --dry-run    # shows and logs the command, executes nothing
 grimoire run nmap -sV 192.0.2.10 -y           # skips the y/N (never the legal banner)
+grimoire run nmap -sV 192.0.2.10 --save       # also keep output + metadata as evidence
+grimoire run nmap 198.51.100.7 --ignore-scope # run despite a target outside scope (logged)
 ```
 
 Flow, in order:
@@ -142,12 +148,92 @@ Flow, in order:
 2. **Resolve the tool**: exact name, else the closest fuzzy match, else exit 1.
 3. **Interactive tools are refused.** Frameworks such as Metasploit or Sliver are servers/REPLs, not one-shot tools. grimoire tells you to launch the binary directly and exits 0.
 4. **Installed check.** If the binary is not on `PATH` it prints the install command and exits 1.
-5. **Scope.** Tools marked `requires_auth_scope` prompt once for an authorization reference and in-scope targets. The active scope is shown before every run.
+5. **Scope.** Tools marked `requires_auth_scope` need a recorded scope (prompted once, or set with [`scope set`](#scope)). The active scope is shown before every run. An **expired** scope blocks the run. grimoire then reads the targets out of your arguments and **refuses** any that are excluded or not covered by the in-scope list. `--ignore-scope` overrides "not covered" (and is logged); it can never override an exclusion.
 6. **The exact command** is printed (shell-quoted). `--dry-run` stops here; otherwise you confirm y/N.
-7. **Execute** with output streamed to your terminal: no shell, no capture, no timeout.
+7. **Execute** with output streamed to your terminal: no shell, no timeout. With `--save` (or `--out DIR`) the combined stdout/stderr is also written to `output.log` next to a `meta.json` (command, times, exit code, scope, byte count, SHA-256). The tool then sees a pipe instead of a TTY, so some tools drop colour or buffer differently.
 8. **Audit line** is written. grimoire exits with the tool's own exit code.
 
-Exit codes: `0` for dry-run, declined confirmation and interactive refusal; `1` for unknown tool, not installed, declined banner and missing scope; `127` if the binary could not be launched; otherwise the tool's exit code.
+Exit codes: `0` for dry-run, declined confirmation and interactive refusal; `1` for unknown tool, not installed, declined banner, missing or expired scope, and out-of-scope targets; `127` if the binary could not be launched; otherwise the tool's exit code.
+
+### scope
+
+```bash
+grimoire scope set --ref ACME-2026-14 --in 192.0.2.0/24,example.com \
+                   --out 192.0.2.99,admin.example.com --expires 2026-12-31 --name acme-q4
+grimoire scope show                  # active scope, what is enforced, expiry
+grimoire scope check 192.0.2.10 198.51.100.1   # test targets; exits 1 if any are not ok
+grimoire scope list                  # saved engagements, active one marked
+grimoire scope use acme-q4           # switch the active engagement
+grimoire scope clear                 # forget the active scope (saved ones are kept)
+```
+
+In-scope and excluded entries are IPs, CIDRs or domains (`example.com` covers its subdomains; `*.example.com` is accepted as the same thing). Each `scope set` also saves a named copy under `engagements/`, which is what `scope use` switches between.
+
+`run` and `playbook run` check every target they can find in the arguments (IPs, CIDRs, `a-b` ranges, URLs, `//host/share`, `user@host`, `--opt=host`, bare hostnames; flags, paths and filenames are skipped) for tools marked `requires_auth_scope`:
+
+| Verdict | Result |
+|---|---|
+| in scope | runs |
+| not covered by any in-scope entry | refused (`target_not_in_scope`); `--ignore-scope` overrides, and the override is recorded in the audit line |
+| matches or **overlaps** an exclusion | refused (`out_of_scope`); not overridable. Scanning `192.0.2.0/24` is refused if `192.0.2.99` is excluded |
+| scope expired | refused (`scope_expired`) until you renew it |
+
+A scope entered at the old free-text prompt (for example "the client lab network") has nothing parseable, so its targets are **not** checked; `scope show` says so.
+
+This is a guardrail against typos and scope creep, not a security boundary: it reads argv heuristically and cannot see what a tool resolves, follows or redirects to. A hostname is never matched to an IP-only scope (no DNS lookups are made).
+
+### runs
+
+```bash
+grimoire runs            # last 10 saved runs for the active engagement
+grimoire runs -n 50 --all
+```
+
+Lists runs saved with `run --save`, newest first, from each run's `meta.json`. Files live in `runs/<engagement>/<UTC timestamp>-<tool>/` (set `GRIMOIRE_RUNS` to put them elsewhere, for example inside an engagement folder) and are mode `0600`.
+
+### install
+
+```bash
+grimoire install nmap sqlmap              # confirm each, then run the catalog install command
+grimoire install --missing -c web         # everything missing in one category
+grimoire install --missing --dry-run      # show what would run
+grimoire install ffuf -y                  # skip the per-tool confirmation
+```
+
+Runs the catalog's `install` command **only** when it is a plain call to `apt`, `apt-get`, `pip`, `pip3`, `pipx`, `go`, `cargo`, `gem` or `npm` (optionally with `sudo`, optionally chained with `&&`), as an argument list with no shell. Download links, pipes, redirects and anything else are printed as manual steps and never executed (`gvm` and `nessus` are the two today). Already-installed tools are skipped, apt entries are skipped where apt does not exist, and a chain stops at its first failing step. If a command succeeds but the cataloged binary still is not on `PATH`, grimoire says so: that usually means the catalog's binary name is wrong. Every step is audited (`install_executed`, `install_failed`, `install_dry_run`, `install_aborted`, `install_manual`, `install_unavailable`, `install_launch_failed`). The legal banner and scope do not apply.
+
+### playbook
+
+```bash
+grimoire playbook list
+grimoire playbook show web-recon
+grimoire playbook run subdomain-recon -v target=example.com --dry-run
+grimoire playbook run web-recon -v target=http://example.com -v wordlist=/usr/share/seclists/Discovery/Web-Content/common.txt
+```
+
+A playbook is an ordered list of catalog tools with variables. Bundled: `subdomain-recon`, `web-recon`, `network-discovery`, `smb-enum`. Add your own as YAML in `playbooks/` under the grimoire state directory (a file with the same `name` overrides a bundled one; `GRIMOIRE_PLAYBOOKS` replaces the bundled directory):
+
+```yaml
+name: quick-web
+description: Fingerprint and scan one site.
+vars:
+  target: {desc: "Base URL"}                    # no default = required (prompted if omitted)
+  wordlist: {desc: "Wordlist", default: /usr/share/wordlists/dirb/common.txt}
+steps:
+  - tool: whatweb
+    args: "-a 1 {target}"
+  - tool: ffuf
+    args: "-u {target}/FUZZ -w {wordlist} -o {out}/ffuf.json"
+    continue_on_error: true                     # a failure here does not stop the run
+```
+
+How a run behaves:
+
+- **Every step goes through the same path as `run`**: legal banner, installed check, scope enforcement, audit line. Interactive tools are rejected when the playbook is validated.
+- **Before anything starts**, grimoire validates the playbook, requires every tool to be installed (even for `--dry-run`, as `run` does) and checks *all* steps against the scope, so it never half-runs and then refuses.
+- **One confirmation** shows every exact command and asks once (`-y` skips it). Steps then run without a second prompt.
+- **Variables** are substituted *after* the template is split into arguments, so a value can never add, split or inject arguments, whatever it contains. `{out}` is reserved: it is the playbook's output directory.
+- **Output** of each step is saved under `runs/<engagement>/<timestamp>-playbook-<name>/NN-<tool>/`, with a `playbook.json` summary. A failing step stops the run with its exit code and marks the rest `skipped`, unless it is `continue_on_error`.
 
 ### detect
 
@@ -256,20 +342,20 @@ Network operations have a generous timeout, and a missing remote, no network or 
 grimoire is a convenience layer, so it bakes in friction and records.
 
 - **Legal banner.** The first `run` shows an *authorized testing only* notice and requires the exact text `I AGREE`. Anything else (including end-of-input) aborts with exit 1 and is audited. Acceptance is stored and not asked again. `-y` can never accept it for you.
-- **Engagement scope.** For tools with `requires_auth_scope: true`, grimoire asks once for an **authorization reference** (ticket or contract id) and the **in-scope targets**, saves them locally, and prints them before every run. Do not put secrets in these fields.
+- **Engagement scope.** For tools with `requires_auth_scope: true`, grimoire needs an **authorization reference** (ticket or contract id) and **in-scope targets**, saves them locally, prints them before every run, and checks the targets in your arguments against them (see [`scope`](#scope)). Exclusions and expiry are enforced. Do not put secrets in these fields.
 - **Confirm before executing.** Every non-dry run shows the exact command and asks y/N. `--dry-run` previews and logs without executing.
 - **No shell injection surface.** Commands run as argument lists. Nothing is passed through `sh -c`.
 - **Interactive frameworks are never wrapped.** They are documented and launched by you directly.
 - **No secrets stored.** State files hold only the acceptance flag, scope text, the audit log and shell history, all created with mode `0600`. Never type credentials into prompts or tool arguments you expect to keep out of the audit log: **the full argument list is recorded**.
 
-**What these controls are not.** The banner is an acknowledgement, not authorization. The scope is a *record and reminder*: grimoire does not parse tool arguments or block a run whose target is outside it. The audit log is local and not tamper-proof. They support good practice; they do not replace a rules-of-engagement document or your own judgement.
+**What these controls are not.** The banner is an acknowledgement, not authorization. The scope check is a *guardrail*: it reads targets out of the arguments heuristically, so it can miss a target (an IP hidden in a file, a hostname that resolves into a forbidden range) and cannot see what a tool follows. The audit log is local and not tamper-proof. They support good practice; they do not replace a rules-of-engagement document or your own judgement.
 
 ## Audit log
 
 Every `run` attempt appends exactly one JSON line to `audit.jsonl`:
 
 ```json
-{"ts":"2026-11-26T20:24:13+00:00","tool":"nmap","binary":"nmap","argv":["nmap","-sV","192.0.2.10"],"cwd":"/home/you/work","scope_ref":"TICKET-1","dry_run":true,"outcome":"dry_run","exit_code":null}
+{"ts":"2026-11-26T20:24:13+00:00","tool":"nmap","binary":"nmap","argv":["nmap","-sV","192.0.2.10"],"cwd":"/home/you/work","scope_ref":"TICKET-1","engagement":"acme-q4","dry_run":true,"outcome":"dry_run","exit_code":null,"scope_override":false,"output_dir":null}
 ```
 
 Fields are always present; values not known at that point are `null`.
@@ -282,9 +368,12 @@ Fields are always present; values not known at that point are `null`.
 | `argv` | The exact argument list; `null` for an unparseable shell line |
 | `cwd` | Working directory |
 | `scope_ref` | Authorization reference of the active scope, or `null` |
+| `engagement` | Name of the active engagement, or `null` |
 | `dry_run` | Whether `--dry-run` was set |
 | `outcome` | One of the values below |
 | `exit_code` | Tool or grimoire exit code, `null` when nothing ran |
+| `scope_override` | `true` when `--ignore-scope` let a target outside scope through |
+| `output_dir` | Directory holding saved output (`--save`), else `null` |
 
 | Outcome | Meaning |
 |---|---|
@@ -297,9 +386,13 @@ Fields are always present; values not known at that point are `null`.
 | `launch_failed` | The OS refused to start the binary (`exit_code` 127) |
 | `banner_declined` | The legal banner was not accepted |
 | `scope_missing` | A scoped tool was requested and no scope was provided |
+| `scope_expired` | The active scope's expiry date has passed |
+| `target_not_in_scope` | A target is not covered by the in-scope list (overridable with `--ignore-scope`) |
+| `out_of_scope` | A target matches or overlaps an exclusion (not overridable) |
+| `install_*` | `grimoire install` outcomes; see [`install`](#install-1) |
 | `bad_input` | Shell only: an unparseable or malformed line (`exit_code` 2) |
 
-**Invariant:** every `run` attempt, however it ends, writes exactly one line. Read-only commands (`list`, `info`, `search`, `detect`, `help`) are not audited.
+**Invariant:** every `run` attempt, however it ends, writes exactly one line (a playbook writes one line per step it attempts, plus one if it is refused or declined as a whole). Read-only commands (`list`, `info`, `search`, `detect`, `help`) are not audited.
 
 Handy queries:
 
@@ -313,18 +406,23 @@ grep '"outcome":"executed"' audit.jsonl | wc -l
 | File | Contents |
 |---|---|
 | `accepted.json` | Legal banner acceptance and timestamp |
-| `scope.json` | Authorization reference, in-scope targets, timestamp |
+| `scope.json` | The active scope: reference, targets, exclusions, expiry, name |
+| `engagements/<name>.json` | Saved named scopes for `scope use` |
+| `runs/<engagement>/…` | Output saved by `run --save` and playbooks |
+| `playbooks/*.yaml` | Your own playbooks (optional) |
 | `audit.jsonl` | One JSON object per `run` attempt |
 | `shell_history` | REPL command history (can contain targets you typed) |
 
 Location: `$GRIMOIRE_HOME` if set, otherwise the platform config directory (`~/.config/grimoire` on Linux). The directory and files are created on demand, and the files are mode `0600`. The repository's `.gitignore` excludes these four filenames anywhere in the tree, in case `GRIMOIRE_HOME` ever points inside a checkout.
 
-There is one global scope per state directory. To start a new engagement, point `GRIMOIRE_HOME` somewhere else (one directory per engagement keeps audit logs separate) or delete `scope.json`.
+There is one *active* scope per state directory; switch between saved engagements with `scope use`. The audit log is shared and each line carries the engagement name. For fully separate audit logs, point `GRIMOIRE_HOME` somewhere else per engagement.
 
 | Variable | Effect |
 |---|---|
 | `GRIMOIRE_HOME` | State directory (see above) |
 | `GRIMOIRE_CATALOG` | Catalog directory to use instead of the bundled one |
+| `GRIMOIRE_PLAYBOOKS` | Playbook directory to use instead of the bundled one |
+| `GRIMOIRE_RUNS` | Where saved run output goes (default: `runs/` in the state directory) |
 
 ## Passing flags through to tools
 
@@ -485,14 +583,20 @@ grimoire/
 │   ├── web.yaml
 │   ├── reporting.yaml
 │   └── generated/            # output of scripts/ingest_kali.py (added after review)
+├── playbooks/                # bundled workflows (subdomain-recon, web-recon, ...)
 ├── scripts/
 │   └── ingest_kali.py        # standalone Kali metadata generator
 ├── src/grimoire/
 │   ├── models.py             # Tool/Example models, category validation and ordering
 │   ├── catalog.py            # YAML loading, tier precedence, cache, grouping, fuzzy search
-│   ├── engagement.py         # state dir, banner acceptance, scope, audit log, history path
+│   ├── engagement.py         # state dir, banner acceptance, named scopes, audit log, history path
+│   ├── scoping.py            # target extraction and in/out-of-scope matching
+│   ├── installer.py          # safe install plans from catalog install strings
+│   ├── playbooks.py          # playbook models, loading, validation, rendering
+│   ├── doctor.py             # catalog lint and link checks
+│   ├── export.py             # Markdown/JSON catalog rendering
 │   ├── updater.py            # `grimoire update`: dirty-tree guard, fetch, ff-only pull
-│   └── cli.py                # Typer app: list/search/info/run/detect/shell/update
+│   └── cli.py                # Typer app: list/search/info/run/scope/install/playbook/doctor/export/shell/update
 └── tests/                    # pytest suite (no real tools or apt involved)
 ```
 
@@ -509,7 +613,7 @@ Conventions:
 
 - Keep the catalog as data. New tools and categories need YAML, not code.
 - All subprocess use is list-argument, no shell, with timeouts where output is captured.
-- Do not commit runtime state (`accepted.json`, `scope.json`, `audit.jsonl`, `shell_history`).
+- Do not commit runtime state (`accepted.json`, `scope.json`, `engagements/`, `runs/`, `audit.jsonl`, `shell_history`).
 
 ## Limitations
 

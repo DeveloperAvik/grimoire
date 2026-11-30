@@ -1,0 +1,15 @@
+name: subdomain-recon
+description: Passive subdomain discovery, DNS resolution and live-host probing for one domain.
+vars:
+  target:
+    desc: Root domain, e.g. example.com
+steps:
+  - tool: subfinder
+    args: "-d {target} -silent -o {out}/subdomains.txt"
+    desc: Passive subdomain discovery
+  - tool: dnsx
+    args: "-l {out}/subdomains.txt -a -resp -o {out}/resolved.txt"
+    desc: Resolve the discovered names
+  - tool: httpx
+    args: "-l {out}/subdomains.txt -sc -title -td -o {out}/live.txt"
+    desc: Probe which names serve HTTP and what they run

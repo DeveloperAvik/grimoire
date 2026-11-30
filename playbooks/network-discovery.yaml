@@ -1,0 +1,12 @@
+name: network-discovery
+description: Find live hosts in a range, then identify services on them.
+vars:
+  target:
+    desc: Network range, e.g. 192.0.2.0/24
+steps:
+  - tool: nmap
+    args: "-sn {target} -oN {out}/hosts.txt"
+    desc: Host discovery
+  - tool: nmap
+    args: "-sV --top-ports 1000 {target} -oN {out}/services.txt"
+    desc: Service and version detection on common ports

@@ -12,3 +12,5 @@ scope.json
 audit.jsonl
 shell_history
 .DS_Store
+engagements/
+runs/

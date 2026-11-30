@@ -28,6 +28,7 @@ packages = ["src/grimoire"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "catalog" = "grimoire/catalog"
+"playbooks" = "grimoire/playbooks"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
